@@ -86,9 +86,9 @@ func main() {
 
 	for _, output := range outputs {
 		if utils.OptionCmd.Silent {
-			gologger.Silent().Msgf(output)
+			gologger.Silent().Msgf("%s", output)
 		} else {
-			gologger.Info().Msgf(output)
+			gologger.Info().Msgf("%s", output)
 		}
 	}
 }
