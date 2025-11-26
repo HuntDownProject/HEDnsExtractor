@@ -69,12 +69,12 @@ func main() {
 		if utils.OptionCmd.Vtscore {
 			virustotal := utils.Virustotal{}
 			result.VtScore = virustotal.GetVtReport(result.Domain)
-			if score, err := strconv.ParseUint(utils.OptionCmd.VtscoreValue, 10, 64); err == nil {
-				if result.VtScore < score {
-					continue
-				}
-			} else {
+			score, err := strconv.ParseUint(utils.OptionCmd.VtscoreValue, 10, 64)
+			if err != nil {
 				gologger.Fatal().Msg("Invalid parameter value for vt-score")
+			}
+			if result.VtScore < score {
+				continue
 			}
 		}
 
