@@ -1,0 +1,16 @@
+name: Main Branch CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  quality-check:
+    uses: ./.github/workflows/code-quality.yml
+    permissions:
+      contents: write
+      pull-requests: write

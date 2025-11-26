@@ -1,0 +1,21 @@
+name: Develop Branch CI
+
+permissions:
+  contents: write
+  pull-requests: write
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-check:
+    uses: ./.github/workflows/code-quality.yml
+    with:
+      create_pr: true
+      pr_target_branch: main
+    permissions:
+      contents: write
+      pull-requests: write
