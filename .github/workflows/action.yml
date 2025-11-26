@@ -1,0 +1,47 @@
+name: 'Semantic Release - Composite'
+description: 'Release Versioning Action with Semantic Release (Docker)'
+inputs:
+  dry_run:
+    description: 'Run in dry run mode'
+    required: false
+    default: 'false'
+outputs:
+  release_version:
+    description: "Extracted release version from the semantic release step (if published)"
+    value: ${{ steps.release-version.outputs.RELEASE_VERSION }}
+
+runs:
+  using: 'composite'
+
+  steps:
+    - name: Resolve .releaserc.mjs config
+      shell: bash
+      run: |
+        if [ ! -f ./.releaserc.mjs ]; then
+          echo "No .releaserc.mjs found in repository root. Please add one and re-run the workflow."
+          exit 1
+        fi
+        ls -la
+        cat .releaserc.mjs
+
+    - name: Run Semantic Release
+      id: semantic_release
+      uses: cycjimmy/semantic-release-action@v4
+      with:
+        extra_plugins: |
+          @semantic-release/exec
+          @semantic-release/changelog
+          @semantic-release/github
+          @semantic-release/git
+          conventional-changelog-conventionalcommits@8.0.0
+        semantic_version: 24.2.5
+        dry_run: ${{ inputs.dry_run }}
+      env:
+        GITHUB_TOKEN: ${{ env.GITHUB_TOKEN }}
+
+    - name: Extract Version (if published)
+      id: release-version
+      shell: bash
+      run: |
+        echo "RELEASE_VERSION=${{ steps.semantic_release.outputs.new_release_version }}"
+        echo "RELEASE_VERSION=${{ steps.semantic_release.outputs.new_release_version }}" >> $GITHUB_OUTPUT

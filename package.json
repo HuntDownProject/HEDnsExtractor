@@ -1,0 +1,17 @@
+{
+  "name": "hednsextractor",
+  "version": "1.0.0",
+  "private": true,
+  "devDependencies": {
+    "semantic-release": "*",
+    "@semantic-release/changelog": "*",
+    "@semantic-release/git": "*",
+    "@semantic-release/github": "*",
+    "@semantic-release/exec": "*",
+    "@semantic-release/commit-analyzer": "*",
+    "@semantic-release/release-notes-generator": "*"
+  },
+  "scripts": {
+    "release": "semantic-release"
+  }
+}

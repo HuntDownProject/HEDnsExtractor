@@ -9,6 +9,9 @@ jobs:
   release:
     name: Semantic Release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -20,14 +23,25 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install dependencies
-        run: npm install -g semantic-release @semantic-release/changelog @semantic-release/git @semantic-release/github
+      - name: Install Node.js dependencies
+        run: |
+          # Prefer a clean install; if no lockfile exists, fall back to npm install
+          npm ci || npm install
 
-      - name: Run semantic-release
+      - name: Semantic Release
+        id: semantic_release
+        uses: cycjimmy/semantic-release-action@v4
+        with:
+          extra_plugins: |
+            @semantic-release/exec
+            @semantic-release/changelog
+            @semantic-release/github
+            @semantic-release/git
+            conventional-changelog-conventionalcommits@8.0.0
+          semantic_version: 24.2.5
+          dry_run: 'false'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          npx semantic-release
 
 # Observações:
 # - semantic-release começará a partir da tag v1.0.7 já existente na main.
