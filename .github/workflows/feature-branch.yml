@@ -1,0 +1,21 @@
+name: Feature Branch CI
+
+permissions:
+  contents: write
+  pull-requests: write
+
+on:
+  push:
+    branches: ["feature/**"]
+  pull_request:
+    branches: [develop]
+
+jobs:
+  quality-check:
+    uses: ./.github/workflows/code-quality.yml
+    with:
+      create_pr: true
+      pr_target_branch: develop
+    permissions:
+      contents: write
+      pull-requests: write
