@@ -1,11 +1,13 @@
 package utils
 
 import (
+	"fmt"
 	"io"
 	"net/http"
-	"net/http/httputil"
+	"net/netip"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
@@ -31,138 +33,245 @@ type Hurricane struct {
 
 const urlBase = "https://bgp.he.net/"
 
-func (h *Hurricane) RunCrawler() {
+// MaxRecordsPerPage is the number of rows bgp.he.net returns at most in the
+// "DNS Records" tab of a network. A page with this many rows is truncated.
+const MaxRecordsPerPage = 1000
+
+var (
+	reNetwork = regexp.MustCompile(`(?m)href="/net/([^"]+)"`)
+
+	httpClient   *retryablehttp.Client
+	clientOnce   sync.Once
+	requestMutex sync.Mutex
+	lastRequest  time.Time
+)
+
+func (h *Hurricane) RunCrawler() error {
+	// Process domains
 	for _, domain := range Domains {
 		gologger.Verbose().Msgf("Identifying networks for domain: %s", domain)
-		h.ExtractDomain(domain)
+		if err := h.ExtractDomain(domain); err != nil {
+			gologger.Error().Msgf("Error processing domain %s: %s", domain, err)
+			continue
+		}
 	}
 
+	// Process hosts (IP addresses)
 	for _, host := range Hosts {
-		gologger.Verbose().Msgf("Identifying networks for IPv4: %s", host)
-		h.ExtractNetwork(host)
+		gologger.Verbose().Msgf("Identifying networks for IP: %s", host)
+		if err := h.ExtractNetwork(host); err != nil {
+			gologger.Error().Msgf("Error processing IP %s: %s", host, err)
+			continue
+		}
 	}
 
+	// Process networks to extract domains
 	if !OptionCmd.Onlynetworks {
 		for _, network := range Networks {
 			gologger.Verbose().Msgf("Identifying domains for network: %s", network)
-			h.ExtractDomains(network)
+			if err := h.ExtractDomains(network); err != nil {
+				gologger.Error().Msgf("Error processing network %s: %s", network, err)
+				continue
+			}
 		}
 	}
+
+	return nil
 }
 
-func (h *Hurricane) Request(url string) string {
-
-	// Create a custom transport with the desired User-Agent
-	customTransport := &CustomTransport{
-		Transport: http.DefaultTransport,
-		UserAgent: uarand.GetRandom(),
-	}
-
-	opts := retryablehttp.DefaultOptionsSpraying
-	client := retryablehttp.NewClient(opts)
-
-	// uses the custom transport
-	client.HTTPClient.Transport = customTransport
-
-	// adjust the timeout
-	client.HTTPClient.Timeout = time.Duration(OptionCmd.Timeout) * time.Second
-
-	resp, err := client.Get(url)
-	if err != nil {
-		gologger.Fatal().Msgf("Could not get the response from the server: %s\n", err)
-	}
-
-	bin, err := httputil.DumpResponse(resp, true)
-	if err != nil {
-		gologger.Fatal().Msgf("Could not dump the response from the server: %s\n", err)
-	}
-	str := string(bin)
-
-	return str
+func (h *Hurricane) client() *retryablehttp.Client {
+	clientOnce.Do(func() {
+		httpClient = retryablehttp.NewClient(retryablehttp.DefaultOptionsSpraying)
+		httpClient.HTTPClient.Transport = &CustomTransport{
+			Transport: http.DefaultTransport,
+			UserAgent: uarand.GetRandom(),
+		}
+	})
+	httpClient.HTTPClient.Timeout = time.Duration(OptionCmd.Timeout) * time.Second
+	return httpClient
 }
 
-func (h *Hurricane) ExtractDomain(domain string) {
-	var url = ""
+// Request fetches a page from bgp.he.net and returns its body.
+func (h *Hurricane) Request(url string) (string, error) {
+	requestMutex.Lock()
+	defer requestMutex.Unlock()
 
-	if domain != "" {
-		url = urlBase + "dns/" + domain + "#_dns"
+	// be polite with the server: space out consecutive requests
+	if delay := time.Duration(OptionCmd.Delay) * time.Millisecond; delay > 0 && !lastRequest.IsZero() {
+		if wait := delay - time.Since(lastRequest); wait > 0 {
+			time.Sleep(wait)
+		}
+	}
+	defer func() { lastRequest = time.Now() }()
+
+	resp, err := h.client().Get(url)
+	if err != nil {
+		return "", fmt.Errorf("could not get the response from the server: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("could not read the response from the server: %w", err)
 	}
 
-	var str = h.Request(url)
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("unexpected HTTP status %d for %s", resp.StatusCode, url)
+	}
 
-	var re = regexp.MustCompile(`(?m)href="/net/([^"]+)"`)
-	for _, match := range re.FindAllStringSubmatch(str, -1) {
+	return string(body), nil
+}
+
+func (h *Hurricane) addNetworks(origin, html string) {
+	for _, match := range reNetwork.FindAllStringSubmatch(html, -1) {
 		if !Contains(Networks, match[1]) {
-			if (!OptionCmd.Silent && !OptionCmd.Onlydomains) || OptionCmd.Onlynetworks {
-				gologger.Info().Msgf("[%s] network: %s\n", domain, match[1])
+			if !OptionCmd.Onlydomains {
+				gologger.Info().Msgf("[%s] network: %s", origin, match[1])
 			}
 			Networks = append(Networks, match[1])
 		}
 	}
 }
 
-func (h *Hurricane) ExtractDomains(ipRange string) {
-	if ipRange == "" {
-		return
+// ExtractDomain finds the networks that host a domain.
+func (h *Hurricane) ExtractDomain(domain string) error {
+	if domain == "" {
+		return nil
 	}
 
-	var url = urlBase + "net/" + ipRange + "#_dnsrecords"
-	var html = h.Request(url)
-
-	h.ParseHTML(strings.NewReader(html))
-}
-
-func (h *Hurricane) ParseHTML(body io.Reader) {
-	doc, err := goquery.NewDocumentFromReader(body)
+	html, err := h.Request(urlBase + "dns/" + domain)
 	if err != nil {
-		gologger.Fatal().Msgf("%s", err)
+		return err
 	}
-	var re = regexp.MustCompile(`\/dns\/([^"]+)`)
-
-	doc.Find("#dnsrecords").Each(func(h int, div *goquery.Selection) {
-
-		div.Find("tr").Each(func(i int, tr *goquery.Selection) {
-			var result Result
-			tr.Find("td").Each(func(j int, td *goquery.Selection) {
-				td.Find("a").Each(func(k int, a *goquery.Selection) {
-					switch td.Index() {
-					case 0:
-						result.IPAddr = a.Text()
-					case 1:
-						result.PTR = a.Text()
-					case 2:
-						html, err := td.Html()
-						if err == nil {
-							for _, match := range re.FindAllStringSubmatch(html, -1) {
-								result.Domain = match[1]
-								Results[result.Domain] = result
-							}
-						}
-					}
-				})
-			})
-		})
-	})
+	h.addNetworks(domain, html)
+	return nil
 }
 
-func (h *Hurricane) ExtractNetwork(ip string) {
-	var url = ""
-
-	if ip != "" {
-		url = urlBase + "ip/" + ip
+// ExtractNetwork finds the networks that contain an IP address.
+func (h *Hurricane) ExtractNetwork(ip string) error {
+	if ip == "" {
+		return nil
 	}
 
-	var str = h.Request(url)
+	html, err := h.Request(urlBase + "ip/" + ip)
+	if err != nil {
+		return err
+	}
+	h.addNetworks(ip, html)
+	return nil
+}
 
-	if ip != "" {
-		var re = regexp.MustCompile(`(?m)href="/net/([^"]+)"`)
-		for _, match := range re.FindAllStringSubmatch(str, -1) {
-			if !Contains(Networks, match[1]) {
-				if (!OptionCmd.Silent && !OptionCmd.Onlydomains) || OptionCmd.Onlynetworks {
-					gologger.Info().Msgf("[%s] network: %s\n", ip, match[1])
-				}
-				Networks = append(Networks, match[1])
-			}
+// ExtractDomains collects every DNS record (PTR and A) of a network.
+//
+// bgp.he.net shows at most MaxRecordsPerPage rows per network, so whenever a
+// page comes back full the network is split in two halves that are queried
+// on their own, recursively, up to OptionCmd.SplitDepth levels.
+func (h *Hurricane) ExtractDomains(ipRange string) error {
+	if ipRange == "" {
+		return nil
+	}
+	return h.extractDomains(ipRange, ipRange, 0)
+}
+
+func (h *Hurricane) extractDomains(root, ipRange string, depth int) error {
+	html, err := h.Request(urlBase + "net/" + ipRange)
+	if err != nil {
+		return err
+	}
+
+	rows, err := h.ParseHTML(strings.NewReader(html), root)
+	if err != nil {
+		return err
+	}
+	gologger.Verbose().Msgf("[%s] %d records", ipRange, rows)
+
+	if rows < MaxRecordsPerPage {
+		return nil
+	}
+
+	halves := SplitNetwork(ipRange)
+	if halves == nil || depth >= OptionCmd.SplitDepth {
+		gologger.Warning().Msgf("[%s] hit the %d records limit of bgp.he.net, results are incomplete (raise -split-depth to go deeper)", ipRange, MaxRecordsPerPage)
+		return nil
+	}
+
+	if depth == 0 {
+		gologger.Info().Msgf("[%s] more than %d records, splitting the network to get them all", ipRange, MaxRecordsPerPage)
+	}
+	for _, half := range halves {
+		if err := h.extractDomains(root, half, depth+1); err != nil {
+			gologger.Error().Msgf("Error processing network %s: %s", half, err)
 		}
 	}
+	return nil
+}
+
+// SplitNetwork divides a CIDR into its two halves. It returns nil when the
+// network cannot be split.
+func SplitNetwork(cidr string) []string {
+	prefix, err := netip.ParsePrefix(cidr)
+	if err != nil {
+		return nil
+	}
+	prefix = prefix.Masked()
+	bits := prefix.Bits() + 1
+	if bits > prefix.Addr().BitLen() {
+		return nil
+	}
+
+	// second half: set the first host bit
+	raw := prefix.Addr().AsSlice()
+	raw[(bits-1)/8] |= 1 << (7 - (bits-1)%8)
+	upper, _ := netip.AddrFromSlice(raw)
+
+	return []string{
+		netip.PrefixFrom(prefix.Addr(), bits).String(),
+		netip.PrefixFrom(upper, bits).String(),
+	}
+}
+
+// ParseHTML reads the "DNS Records" table (IP | PTR | A) of a network page,
+// stores every row and returns how many rows the table had.
+func (h *Hurricane) ParseHTML(body io.Reader, network string) (int, error) {
+	doc, err := goquery.NewDocumentFromReader(body)
+	if err != nil {
+		return 0, err
+	}
+
+	rows := 0
+	doc.Find("#dnsrecords tr").Each(func(_ int, tr *goquery.Selection) {
+		tds := tr.Find("td")
+		if tds.Length() < 3 {
+			return
+		}
+		ip := strings.TrimSpace(tds.Eq(0).Text())
+		if ip == "" {
+			return
+		}
+		rows++
+		AddRecord(network, ip, cellHosts(tds.Eq(1)), cellHosts(tds.Eq(2)))
+	})
+
+	return rows, nil
+}
+
+// cellHosts returns the hostnames of a table cell: one per link, or the comma
+// separated text when the cell has no links.
+func cellHosts(td *goquery.Selection) []string {
+	var hosts []string
+	add := func(s string) {
+		if host := NormalizeHost(s); host != "" && !Contains(hosts, host) {
+			hosts = append(hosts, host)
+		}
+	}
+
+	links := td.Find("a")
+	if links.Length() > 0 {
+		links.Each(func(_ int, a *goquery.Selection) { add(a.Text()) })
+		return hosts
+	}
+	for _, part := range strings.Split(td.Text(), ",") {
+		add(part)
+	}
+	return hosts
 }

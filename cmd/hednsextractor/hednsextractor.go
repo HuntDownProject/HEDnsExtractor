@@ -1,16 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
+	"os"
 	"regexp"
 	"strconv"
 
 	"github.com/HuntDownProject/hednsextractor/utils"
 	"github.com/projectdiscovery/gologger"
-)
-
-var (
-	outputs []string
 )
 
 func main() {
@@ -42,80 +40,106 @@ func main() {
 		}
 	}
 
+	// the -regex flag wins over the regex of the workflow
+	pattern := utils.OptionCmd.Regex
+	if pattern == "" {
+		pattern = workflow.Regex
+	}
+	var re *regexp.Regexp
+	if pattern != "" {
+		var err error
+		if re, err = regexp.Compile(pattern); err != nil {
+			gologger.Fatal().Msgf("Invalid regex: %s\n", err)
+		}
+	}
+
+	var minScore uint64
+	if utils.OptionCmd.Vtscore {
+		var err error
+		if minScore, err = strconv.ParseUint(utils.OptionCmd.VtscoreValue, 10, 64); err != nil {
+			gologger.Fatal().Msg("Invalid parameter value for vt-score")
+		}
+	}
+
+	if len(utils.Domains)+len(utils.Hosts)+len(utils.Networks) == 0 {
+		gologger.Fatal().Msg("No target given: use -target, -workflow or pipe targets through stdin")
+	}
+
 	hurricane := utils.Hurricane{}
-	hurricane.RunCrawler()
+	_ = hurricane.RunCrawler()
 
-	if utils.OptionCmd.Vtscore && !utils.OptionCmd.Silent {
-		gologger.Info().Msgf("Filtering with Virustotal with a mininum score %s", utils.OptionCmd.VtscoreValue)
+	// results go to stdout (or -output), everything else to stderr
+	out := bufio.NewWriter(os.Stdout)
+	if utils.OptionCmd.Output != "" {
+		file, err := os.Create(utils.OptionCmd.Output)
+		if err != nil {
+			gologger.Fatal().Msgf("Could not create the output file: %s\n", err)
+		}
+		defer file.Close()
+		out = bufio.NewWriter(file)
+	}
+	defer out.Flush()
+
+	if utils.OptionCmd.Onlynetworks {
+		for _, network := range utils.Networks {
+			fmt.Fprintln(out, network)
+		}
+		return
 	}
 
-	for _, result := range utils.Results {
-		var bMatchedPTR = false
-		var bMatchedDomain = false
+	findings := utils.BuildFindings(utils.GetRecords(), utils.OptionCmd.Source, re)
 
-		if workflow.Regex != "" {
-			var re = regexp.MustCompile(workflow.Regex)
-			bMatchedDomain = re.MatchString(result.Domain)
-			bMatchedPTR = re.MatchString(result.PTR)
-		} else {
-			bMatchedPTR = true
-			bMatchedDomain = true
-		}
-
-		if !bMatchedDomain && !bMatchedPTR {
-			continue
-		}
-
-		if utils.OptionCmd.Vtscore {
-			virustotal := utils.Virustotal{}
-			result.VtScore = virustotal.GetVtReport(result.Domain)
-			if score, err := strconv.ParseUint(utils.OptionCmd.VtscoreValue, 10, 64); err == nil {
-				if result.VtScore < score {
-					continue
-				}
-			} else {
-				gologger.Fatal().Msg("Invalid parameter value for vt-score")
-			}
-		}
-
-		var output = prepareOutput(result, bMatchedDomain, bMatchedPTR)
-		if !utils.Contains(outputs, output) {
-			outputs = append(outputs, output)
-		}
+	if utils.OptionCmd.Vtscore {
+		gologger.Info().Msgf("Filtering with Virustotal with a mininum score %d", minScore)
+		findings = filterByVirustotal(findings, minScore)
 	}
 
-	for _, output := range outputs {
-		if utils.OptionCmd.Silent {
-			gologger.Silent().Msgf(output)
-		} else {
-			gologger.Info().Msgf(output)
+	switch {
+	case utils.OptionCmd.JSON:
+		if err := utils.RenderJSON(out, findings); err != nil {
+			gologger.Fatal().Msgf("Could not write the results: %s\n", err)
 		}
+	case utils.OptionCmd.CSV:
+		if err := utils.RenderCSV(out, findings); err != nil {
+			gologger.Fatal().Msgf("Could not write the results: %s\n", err)
+		}
+	case utils.OptionCmd.Silent:
+		utils.RenderList(out, findings, utils.OptionCmd.AllPTR)
+	default:
+		utils.RenderReport(out, findings, utils.OptionCmd.AllPTR)
+	}
+
+	// machine formats still get the overview, on stderr
+	if (utils.OptionCmd.JSON || utils.OptionCmd.CSV) && !utils.OptionCmd.Silent {
+		utils.RenderSummary(os.Stderr, findings)
+	}
+
+	if utils.OptionCmd.Output != "" {
+		gologger.Info().Msgf("Results written to %s", utils.OptionCmd.Output)
 	}
 }
 
-func prepareOutput(result utils.Result, bMatchedDomain bool, bMatchedPTR bool) string {
-	var output = ""
+// filterByVirustotal scores every hostname once and drops the ones below the
+// minimum. Auto-generated PTR names are not worth a lookup and are dropped.
+func filterByVirustotal(findings []utils.Finding, minScore uint64) []utils.Finding {
+	virustotal := utils.Virustotal{}
+	scores := map[string]uint64{}
 
-	if bMatchedDomain && result.Domain != "" {
-		if utils.OptionCmd.Silent {
-			output = fmt.Sprintf("%s\n", result.Domain)
-		} else {
-			output = fmt.Sprintf("[%s] domain: %s", result.IPAddr, result.Domain)
+	var kept []utils.Finding
+	for _, f := range findings {
+		if f.GenericPTR {
+			continue
 		}
-	}
-
-	if bMatchedPTR && result.PTR != "" && output == "" {
-		if utils.OptionCmd.Silent {
-			output = fmt.Sprintf("%s\n", result.PTR)
-		} else {
-			output = fmt.Sprintf("[%s] PTR: %s", result.IPAddr, result.PTR)
+		score, ok := scores[f.Host]
+		if !ok {
+			score = virustotal.GetVtReport(f.Host)
+			scores[f.Host] = score
 		}
-	}
-
-	if !utils.OptionCmd.Silent {
-		if utils.OptionCmd.Vtscore {
-			output = fmt.Sprintf("%s VT Score: %d", output, result.VtScore)
+		if score < minScore {
+			continue
 		}
+		f.VtScore = &score
+		kept = append(kept, f)
 	}
-	return output
+	return kept
 }

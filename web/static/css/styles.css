@@ -1,0 +1,248 @@
+/* Custom styles for HEDnsExtractor Web App */
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.logo {
+    max-height: 60px;
+}
+
+.card {
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    border: none;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.card-header {
+    border-radius: 8px 8px 0 0 !important;
+}
+
+.btn-primary {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+}
+
+.btn-primary:hover {
+    background-color: #0b5ed7;
+    border-color: #0a58ca;
+}
+
+#resultsContainer {
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+/* Resizable container */
+.resizable {
+    min-height: 200px;
+    overflow: auto;
+}
+
+/* Resizable table */
+.resizable-table {
+    min-height: 200px;
+    resize: vertical;
+    overflow: auto;
+}
+
+/* Progress bar styles */
+.progress {
+    height: 20px;
+}
+
+.result-item {
+    margin-bottom: 15px;
+    padding: 15px;
+    border-radius: 5px;
+    border-left: 4px solid #0d6efd;
+}
+
+.result-item h3 {
+    font-size: 1.2rem;
+    margin-bottom: 10px;
+    color: #0d6efd;
+}
+
+.result-item p {
+    margin-bottom: 5px;
+}
+
+.result-item .badge {
+    margin-right: 5px;
+}
+
+.json-view {
+    border-radius: 5px;
+    padding: 15px;
+    font-family: 'Courier New', Courier, monospace;
+    white-space: pre-wrap;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.copy-btn, .download-btn {
+    cursor: pointer;
+}
+
+.copy-btn:hover, .download-btn:hover {
+    opacity: 0.8;
+}
+
+/* Dark mode toggle switch */
+.theme-switch-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 10px;
+}
+
+.theme-switch {
+    display: inline-block;
+    height: 24px;
+    position: relative;
+    width: 50px;
+}
+
+.theme-switch input {
+    display: none;
+}
+
+.slider {
+    background-color: #ccc;
+    bottom: 0;
+    cursor: pointer;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+    transition: .4s;
+}
+
+.slider:before {
+    background-color: #fff;
+    bottom: 4px;
+    content: "";
+    height: 16px;
+    left: 4px;
+    position: absolute;
+    transition: .4s;
+    width: 16px;
+}
+
+input:checked + .slider {
+    background-color: #2196F3;
+}
+
+input:checked + .slider:before {
+    transform: translateX(26px);
+}
+
+.slider.round {
+    border-radius: 34px;
+}
+
+.slider.round:before {
+    border-radius: 50%;
+}
+
+/* History sidebar styles */
+#historyContainer {
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.history-item {
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.history-item:hover {
+    background-color: rgba(13, 110, 253, 0.1);
+}
+
+.history-item .timestamp {
+    font-size: 0.8rem;
+    opacity: 0.7;
+}
+
+.history-item .targets {
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.history-item .badge {
+    margin-right: 5px;
+}
+
+/* Domain history styles */
+#domainHistoryTable {
+    max-height: 400px;
+    overflow-y: auto;
+    margin-top: 15px;
+}
+
+#domainHistoryTable table {
+    width: 100%;
+}
+
+#domainHistoryTable th {
+    position: sticky;
+    top: 0;
+    background-color: var(--bs-table-bg);
+    z-index: 1;
+}
+
+#domainHistoryTable td {
+    vertical-align: middle;
+}
+
+#domainHistoryRegex {
+    font-family: 'Courier New', Courier, monospace;
+}
+
+/* Resolved domains styles */
+#resolvedDomainsTable {
+    max-height: 400px;
+    overflow-y: auto;
+    margin-top: 15px;
+}
+
+#resolvedDomainsTable table {
+    width: 100%;
+}
+
+#resolvedDomainsTable th {
+    position: sticky;
+    top: 0;
+    background-color: var(--bs-table-bg);
+    z-index: 1;
+}
+
+#resolvedDomainsTable td {
+    vertical-align: middle;
+}
+
+#resolvedDomainsRegex {
+    font-family: 'Courier New', Courier, monospace;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .container-fluid {
+        padding: 10px;
+    }
+    
+    .card-body {
+        padding: 15px;
+    }
+    
+    /* Stack the main content and history sidebar on small screens */
+    .col-md-9, .col-md-3 {
+        width: 100%;
+    }
+}
