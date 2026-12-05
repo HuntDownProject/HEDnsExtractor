@@ -1,3 +1,10 @@
+# [1.2.0](https://github.com/HuntDownProject/HEDnsExtractor/compare/v1.1.1...v1.2.0) (2026-12-05)
+
+
+### Features
+
+* detection templates, monitoring state and ECS/STIX exports ([2e3ce2d](https://github.com/HuntDownProject/HEDnsExtractor/commit/2e3ce2d514269bf4dbc812304b03265a42aa057e))
+
 ## [1.1.1](https://github.com/HuntDownProject/HEDnsExtractor/compare/v1.1.0...v1.1.1) (2026-12-05)
 
 
