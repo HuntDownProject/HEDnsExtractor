@@ -1,0 +1,19 @@
+id: databases
+info:
+  name: Database servers
+  author: huntdownproject
+  severity: low
+  description: >
+    Hostnames named after database engines. A database with a public name is
+    worth checking for a public port.
+  tags: infrastructure,database,exposure
+
+matchers:
+  - type: regex
+    name: sql
+    regex:
+      - '(^|\.)(mysql|mariadb|postgres|postgresql|pgsql|mssql|sqlserver|oracle|db|database|sql|clickhouse)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: nosql
+    regex:
+      - '(^|\.)(mongo|mongodb|redis|memcached|cassandra|couchdb|elastic|elasticsearch|opensearch|influx|influxdb|etcd)([0-9]+|-[a-z0-9-]+)?\.'

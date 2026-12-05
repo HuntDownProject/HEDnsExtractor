@@ -1,0 +1,19 @@
+id: mail-servers
+info:
+  name: Mail servers and webmail
+  author: huntdownproject
+  severity: info
+  description: >
+    Hostnames named after mail services. Useful to find who runs their own mail
+    and which webmail panels are reachable.
+  tags: infrastructure,mail
+
+matchers:
+  - type: regex
+    name: mail-transfer
+    regex:
+      - '(^|\.)(mx|smtp|mail|mta|relay|imap|pop|pop3|exchange|postfix|zimbra)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: webmail
+    regex:
+      - '(^|\.)(webmail|owa|roundcube|autodiscover|mailcow|correio)([0-9]+|-[a-z0-9-]+)?\.'

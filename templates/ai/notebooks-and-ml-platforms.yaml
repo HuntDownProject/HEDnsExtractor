@@ -1,0 +1,23 @@
+id: ai-notebooks-and-ml-platforms
+info:
+  name: Notebooks and machine learning platforms
+  author: huntdownproject
+  severity: medium
+  description: >
+    Notebook servers run arbitrary code by design. Experiment trackers and
+    pipelines hold datasets, models and cloud credentials.
+  tags: ai,mlops,exposure
+
+matchers:
+  - type: regex
+    name: notebook
+    regex:
+      - '(^|\.)(jupyter|jupyterhub|jupyterlab|notebook|notebooks|rstudio|zeppelin|colab|marimo)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: ml-platform
+    regex:
+      - '(^|\.)(mlflow|kubeflow|airflow|ray|dask|wandb|dvc|labelstudio|label-studio|cvat|tensorboard|metaflow|prefect|dagster|feast)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: demo-app
+    regex:
+      - '(^|\.)(gradio|streamlit|chainlit|hf|huggingface|spaces)([0-9]+|-[a-z0-9-]+)?\.'

@@ -1,0 +1,15 @@
+id: abused-tlds
+info:
+  name: Hostnames under cheap, heavily abused TLDs
+  author: huntdownproject
+  severity: low
+  description: >
+    TLDs that are cheap to register in bulk and show up often in phishing and
+    malware reports. A match is a reason to look, not a verdict.
+  tags: phishing,tld
+
+source: a
+matchers:
+  - type: tld
+    name: abused-tld
+    values: [sbs, top, fun, click, cfd, icu, buzz, cyou, xyz, shop, live, online, site, monster, quest, rest, lol, bond, vip]

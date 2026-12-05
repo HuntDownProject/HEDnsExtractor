@@ -2,6 +2,7 @@ package utils
 
 import (
 	"net/netip"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -11,6 +12,65 @@ import (
 // NormalizeHost lowercases a hostname and strips spaces and the trailing dot.
 func NormalizeHost(host string) string {
 	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+}
+
+var (
+	reLabel = regexp.MustCompile(`^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?$`)
+	rePort  = regexp.MustCompile(`:[0-9]+$`)
+	// the reverse zone a relative PTR name was expanded with, e.g.
+	// ".181.107.143.in-addr.arpa" or ".0-127.162.107.143.in-addr.arpa"
+	reReverseZone = regexp.MustCompile(`(^|\.)(([0-9]+([-/][0-9]+)?\.)*in-addr|([0-9a-f]\.)*ip6)\.arpa$`)
+)
+
+// CleanHost turns a name read from bgp.he.net into a hostname worth
+// reporting. Reverse zones are full of leftovers from broken zone files, so
+// it repairs what can be repaired and rejects the rest:
+//
+//   - "host.example.com.181.107.143.in-addr.arpa" (the zone origin appended
+//     to a name that missed its trailing dot) becomes "host.example.com";
+//   - "host.example.com:8080" loses the port, "*.example.com" the wildcard;
+//   - single labels ("pcc110"), names under a TLD that does not exist
+//     ("143.107.96.poli"), bare public suffixes and IP-like names
+//     ("143.107.96.phd") are rejected.
+func CleanHost(raw string) (string, bool) {
+	host := NormalizeHost(raw)
+	host = rePort.ReplaceAllString(host, "")
+	host = strings.TrimPrefix(host, "*.")
+	host = reReverseZone.ReplaceAllString(host, "")
+
+	if host == "" || len(host) > 253 || !strings.Contains(host, ".") {
+		return "", false
+	}
+	labels := strings.Split(host, ".")
+	for _, label := range labels {
+		if len(label) > 63 || !reLabel.MatchString(label) {
+			return "", false
+		}
+	}
+
+	// the TLD must exist: an unlisted suffix comes back as the last label
+	suffix, icann := publicsuffix.PublicSuffix(host)
+	if !icann && !strings.Contains(suffix, ".") {
+		return "", false
+	}
+	if host == suffix {
+		return "", false
+	}
+
+	// "143.107.96.phd": two or more labels, all of them numbers, is a piece
+	// of an IP address and not a name (a single one, like 163.com, is fine)
+	own := strings.Split(strings.TrimSuffix(host, "."+suffix), ".")
+	numeric := 0
+	for _, label := range own {
+		if _, err := strconv.Atoi(label); err == nil {
+			numeric++
+		}
+	}
+	if numeric == len(own) && numeric >= 2 {
+		return "", false
+	}
+
+	return host, true
 }
 
 // Apex returns the registrable domain (eTLD+1) of a hostname, e.g.

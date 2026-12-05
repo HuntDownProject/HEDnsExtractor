@@ -3,6 +3,7 @@ package utils
 import (
 	"bufio"
 	"os"
+	"strings"
 
 	fileutil "github.com/projectdiscovery/utils/file"
 
@@ -42,9 +43,24 @@ func LoadParameters() {
 		flagSet.IntVar(&OptionCmd.Delay, "delay", 300, "delay between requests to bgp.he.net in milliseconds"),
 	)
 
+	flagSet.CreateGroup("templates", "Templates",
+		flagSet.StringSliceVarP(&OptionCmd.Templates, "templates", "t", nil, "template files or directories to run (comma-separated)", goflags.FileCommaSeparatedStringSliceOptions),
+		flagSet.StringSliceVar(&OptionCmd.Tags, "tags", nil, "run only the templates with these tags (comma-separated)", goflags.CommaSeparatedStringSliceOptions),
+		flagSet.StringSliceVar(&OptionCmd.Severity, "severity", nil, "run only the templates with these severities: info, low, medium, high, critical", goflags.CommaSeparatedStringSliceOptions),
+		flagSet.BoolVar(&OptionCmd.Validate, "validate", false, "check the templates and exit"),
+	)
+
+	flagSet.CreateGroup("monitoring", "Monitoring",
+		flagSet.StringVar(&OptionCmd.State, "state", "", "file that remembers what was seen, to tell what is new on the next run"),
+		flagSet.BoolVar(&OptionCmd.NewOnly, "new-only", false, "show only what was not in the state file (needs -state)"),
+	)
+
 	flagSet.CreateGroup("output", "Output",
 		flagSet.BoolVar(&OptionCmd.JSON, "json", false, "write one JSON object per line (JSONL)"),
 		flagSet.BoolVar(&OptionCmd.CSV, "csv", false, "write CSV"),
+		flagSet.BoolVar(&OptionCmd.ECS, "ecs", false, "write Elastic Common Schema documents, one per line (for Elasticsearch, Splunk and other SIEMs)"),
+		flagSet.BoolVar(&OptionCmd.STIX, "stix", false, "write a STIX 2.1 bundle (for MISP, OpenCTI and other threat intelligence platforms)"),
+		flagSet.BoolVar(&OptionCmd.Defang, "defang", false, "defang hostnames and IP addresses (example[.]com) for reports and chats"),
 		flagSet.StringVarP(&OptionCmd.Output, "output", "o", "", "file to write the results to (default stdout)"),
 	)
 
@@ -76,8 +92,30 @@ func LoadParameters() {
 		gologger.Fatal().Msgf("Invalid value for -source: %s (use a, ptr or all)", OptionCmd.Source)
 	}
 
-	if OptionCmd.JSON && OptionCmd.CSV {
-		gologger.Fatal().Msgf("Use either -json or -csv, not both")
+	for _, s := range OptionCmd.Severity {
+		if !Contains(Severities, strings.ToLower(s)) {
+			gologger.Fatal().Msgf("Invalid value for -severity: %s (use %s)", s, strings.Join(Severities, ", "))
+		}
+	}
+	if OptionCmd.Validate && len(OptionCmd.Templates) == 0 {
+		gologger.Fatal().Msgf("-validate needs templates: use -t")
+	}
+
+	if OptionCmd.NewOnly && OptionCmd.State == "" {
+		gologger.Fatal().Msgf("-new-only needs a state file: use -state")
+	}
+
+	formats := 0
+	for _, on := range []bool{OptionCmd.JSON, OptionCmd.CSV, OptionCmd.ECS, OptionCmd.STIX} {
+		if on {
+			formats++
+		}
+	}
+	if formats > 1 {
+		gologger.Fatal().Msgf("Use only one of -json, -csv, -ecs and -stix")
+	}
+	if OptionCmd.Defang && (OptionCmd.ECS || OptionCmd.STIX) {
+		gologger.Fatal().Msgf("-defang is for people: -ecs and -stix are imported by machines and must keep the real values")
 	}
 
 	if OptionCmd.Vtscore && OptionCmd.VtApiKey == "" {

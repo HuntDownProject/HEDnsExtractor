@@ -3,32 +3,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
-    # not published to the host: only the web app talks to the API
-    expose:
-      - "8080"
-    restart: unless-stopped
-    environment:
-      - TZ=UTC
-      - HEDNS_API_TOKEN=${HEDNS_API_TOKEN:-}
-    networks:
-      - hednsextractor-network
-
-  hednsextractor-webapp:
-    build:
-      context: .
-      dockerfile: Dockerfile.webapp
-    # reachable from this machine only; change to "3000:3000" to expose it
+    # reachable from this machine only; set HEDNS_API_TOKEN before changing
+    # this to "8080:8080"
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:8080:8080"
     restart: unless-stopped
     environment:
       - TZ=UTC
       - HEDNS_API_TOKEN=${HEDNS_API_TOKEN:-}
-    depends_on:
-      - hednsextractor-api
-    networks:
-      - hednsextractor-network
-
-networks:
-  hednsextractor-network:
-    driver: bridge

@@ -1,0 +1,14 @@
+id: crowded-ip
+info:
+  name: Many hostnames on one IP address
+  author: huntdownproject
+  severity: info
+  description: >
+    IP addresses that host 20 or more names: shared hosting, parking pages
+    and bulk-registered campaigns all look like this.
+  tags: infrastructure,hosting
+
+matchers:
+  - type: density
+    name: crowded
+    min: 20

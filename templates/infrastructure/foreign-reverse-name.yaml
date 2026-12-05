@@ -1,0 +1,14 @@
+id: foreign-reverse-name
+info:
+  name: Hostname on an IP whose reverse name belongs to someone else
+  author: huntdownproject
+  severity: info
+  description: >
+    The name resolves to an address whose hand-written PTR is under another
+    registrable domain: resold servers, forgotten records and domains moved
+    onto someone else's machine.
+  tags: infrastructure,pivot
+
+matchers:
+  - type: ptr-mismatch
+    name: foreign-ptr

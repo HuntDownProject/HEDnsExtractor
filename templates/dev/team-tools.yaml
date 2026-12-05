@@ -1,0 +1,23 @@
+id: team-tools
+info:
+  name: Issue trackers, wikis and team chat
+  author: huntdownproject
+  severity: low
+  description: >
+    Internal collaboration tools. Tickets and wiki pages are full of hostnames,
+    credentials and architecture notes.
+  tags: dev,collaboration,exposure
+
+matchers:
+  - type: regex
+    name: tracker
+    regex:
+      - '(^|\.)(jira|redmine|youtrack|bugzilla|mantis|sentry|glitchtip|taiga|openproject)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: wiki
+    regex:
+      - '(^|\.)(wiki|confluence|bookstack|docs-internal|kb|intranet)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: chat
+    regex:
+      - '(^|\.)(mattermost|rocketchat|rocket|zulip|matrix|element|slack|chat)([0-9]+|-[a-z0-9-]+)?\.'
