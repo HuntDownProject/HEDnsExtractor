@@ -1,0 +1,15 @@
+id: non-production
+info:
+  name: Development, test and staging environments
+  author: huntdownproject
+  severity: low
+  description: >
+    Non-production copies of an application. They get the code first and the
+    security review last.
+  tags: dev,non-production,exposure
+
+matchers:
+  - type: regex
+    name: environment
+    regex:
+      - '(^|\.)(dev|devel|develop|development|test|teste|testing|stage|staging|stg|homolog|homologacao|hml|hmg|qa|uat|preprod|pre|sandbox|preview|beta|alpha|demo|poc|lab|labs|old|legacy|tmp|temp)([0-9]+|-[a-z0-9-]+)?\.'

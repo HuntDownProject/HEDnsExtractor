@@ -1,0 +1,14 @@
+id: voip
+info:
+  name: Telephony servers
+  author: huntdownproject
+  severity: info
+  description: >
+    SIP servers and PBXs, a frequent target of toll fraud.
+  tags: infrastructure,voip
+
+matchers:
+  - type: regex
+    name: telephony
+    regex:
+      - '(^|\.)(sip|voip|pbx|asterisk|freepbx|issabel|3cx|sbc|trunk|tel|ramal)([0-9]+|-[a-z0-9-]+)?\.'

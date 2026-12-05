@@ -1,0 +1,20 @@
+id: keyword-on-abused-tld
+info:
+  name: Login wording under a heavily abused TLD
+  author: huntdownproject
+  severity: high
+  description: >
+    Both signals at once: sign-in or account wording in a hostname registered
+    under a TLD that is cheap to abuse.
+  tags: phishing,keywords,tld
+
+source: a
+matchers-condition: and
+matchers:
+  - type: regex
+    name: auth-word
+    regex:
+      - '(^|[.-])(login|signin|sign-in|auth|verify|secure|account|recover|unlock|update|confirm|wallet|billing|suporte|seguranca|acesso|conta|boleto|fatura|pix)([.-]|[0-9]*\.)'
+  - type: tld
+    name: abused-tld
+    values: [sbs, top, fun, click, cfd, icu, buzz, cyou, xyz, shop, live, online, site, monster, quest, rest, lol, bond, vip]

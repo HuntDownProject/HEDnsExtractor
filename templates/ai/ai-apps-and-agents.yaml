@@ -1,0 +1,23 @@
+id: ai-apps-and-agents
+info:
+  name: Chat interfaces, agent builders and automation
+  author: huntdownproject
+  severity: low
+  description: >
+    Self-hosted AI front ends and agent platforms. They store API keys of model
+    providers and often the conversations as well.
+  tags: ai,agents,exposure
+
+matchers:
+  - type: regex
+    name: chat-ui
+    regex:
+      - '(^|\.)(openwebui|open-webui|webui|librechat|chatgpt|chat-ai|anythingllm|lobechat|jan)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: agent-builder
+    regex:
+      - '(^|\.)(langflow|flowise|dify|n8n|langfuse|langsmith|langserve|autogen|crewai|agent|agents|mcp|rag)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: image-generation
+    regex:
+      - '(^|\.)(comfyui|comfy|automatic1111|a1111|sd|stablediffusion|stable-diffusion|invokeai|fooocus)([0-9]+|-[a-z0-9-]+)?\.'

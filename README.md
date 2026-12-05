@@ -23,7 +23,9 @@ HEDnsExtractor reads the DNS records that [Hurricane Electric's BGP Toolkit](htt
 - Extracts every hostname of a network, from both the **A** and the **PTR** records
 - Gets past the 1000 records limit of bgp.he.net by splitting big networks automatically
 - Tells provider auto-generated PTR names (`191-96-225-7.isp.net`) apart from the ones worth a look
-- Investigation report, plain list, JSON Lines or CSV output
+- Investigation report, plain list, JSON Lines, CSV, ECS (SIEM) and STIX 2.1 (threat intelligence) output
+- Detection templates (look-alike brands, keywords, TLDs, crowded IPs) in the style of nuclei
+- Monitoring: a state file tells what is new since the last run
 - Regex filtering, VirusTotal scores and YAML workflows
 
 ## Installation
@@ -120,8 +122,12 @@ jq -r 'select(.source == "A") | .ip' records.jsonl | sort | uniq -c | sort -rn |
 | `-silent` | unique hostnames, one per line, sorted by registrable domain |
 | `-json` | one JSON object per hostname and IP address (JSON Lines) |
 | `-csv` | the same fields as CSV, with a header line |
+| `-ecs` | one [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html) document per line, for Elasticsearch, Splunk and other SIEMs |
+| `-stix` | one [STIX 2.1](https://oasis-open.github.io/cti-documentation/stix/intro) bundle, for MISP, OpenCTI and other threat intelligence platforms |
 
-Results go to stdout, or to the file given with `-o`. The banner, the logs and the summary of `-json`/`-csv` go to stderr, so pipes only ever see results.
+`-defang` rewrites hostnames and IP addresses as `example[.]com` in the report, the list, JSON and CSV, so they can be pasted into a ticket or a chat without becoming links.
+
+Results go to stdout, or to the file given with `-o`. The banner, the logs and the summary of the machine formats go to stderr, so pipes only ever see results.
 
 Fields of the JSON and CSV outputs:
 
@@ -135,12 +141,34 @@ Fields of the JSON and CSV outputs:
 | `network` | the network that was queried |
 | `generic_ptr` | `true` when the PTR name was auto-generated from the IP address |
 | `vt_score` | VirusTotal score, with `-vt` |
+| `template_id`, `matcher`, `severity` | which template flagged the hostname, with `-t` |
+| `first_seen`, `new` | when the hostname was first seen on that IP and whether that was this run, with `-state` |
+| `collected_at`, `source_url` | when the record was collected and the bgp.he.net page it came from, as evidence |
 
 ```json
-{"host":"btmobnovaera.com","apex":"btmobnovaera.com","source":"A","ip":"191.96.225.26","ptr":"championmatch.uk","network":"191.96.225.0/24"}
+{"host":"btmobnovaera.com","apex":"btmobnovaera.com","source":"A","ip":"191.96.225.26","ptr":"championmatch.uk","network":"191.96.225.0/24","collected_at":"2026-12-05T03:35:38Z","source_url":"https://bgp.he.net/net/191.96.225.0/24#_dnsrecords"}
 ```
 
 Auto-generated PTR names are collapsed to their registrable domain in the report and in the `-silent` list; `-all-ptr` lists them one by one. JSON and CSV always carry every record, flagged with `generic_ptr`.
+
+### SIEM: `-ecs`
+
+Every document has `@timestamp`, `dns.question.*`, `dns.answers`, `related.ip`, `related.hosts`, `observer.*` and `event.reference` (the source page). A hostname flagged by a template becomes `event.kind: alert` with `rule.id` (the template), `rule.name` (the matcher) and `event.severity` from 1 (info) to 5 (critical); everything else is `event.kind: enrichment`. What has no ECS field is under `hednsextractor.*`.
+
+```bash
+# index new phishing leads every day
+hednsextractor -workflow acme.yaml -state acme.state -new-only -t templates/ -tags phishing -ecs -o leads.ndjson
+```
+
+### Threat intelligence: `-stix`
+
+The bundle has a `domain-name` and an `ipv4-addr`/`ipv6-addr` object per finding, with the identifiers every STIX producer derives for the same value, so they merge with what the platform already knows. A records become `resolves-to` relationships, PTR records `related-to`.
+
+A hostname flagged by a template also gets an `indicator` with the pattern `[domain-name:value = '...']`. It is typed `anomalous-activity` and labelled with the template, the matcher and the severity, because a name-based match is a lead and not a confirmed detection. Review the indicators before using them to block anything.
+
+```bash
+hednsextractor -target 191.96.225.0/24 -t templates/ -tags phishing -stix -o leads.stix.json
+```
 
 ## Big networks
 
@@ -162,9 +190,22 @@ SOURCE:
    -split-depth int  how many times a network may be halved to get past the 1000 records limit of bgp.he.net (0 disables) (default 8)
    -delay int        delay between requests to bgp.he.net in milliseconds (default 300)
 
+TEMPLATES:
+   -t, -templates string[]  template files or directories to run (comma-separated)
+   -tags string[]           run only the templates with these tags (comma-separated)
+   -severity string[]       run only the templates with these severities: info, low, medium, high, critical
+   -validate                check the templates and exit
+
+MONITORING:
+   -state string  file that remembers what was seen, to tell what is new on the next run
+   -new-only      show only what was not in the state file (needs -state)
+
 OUTPUT:
    -json               write one JSON object per line (JSONL)
    -csv                write CSV
+   -ecs                write Elastic Common Schema documents, one per line (for Elasticsearch, Splunk and other SIEMs)
+   -stix               write a STIX 2.1 bundle (for MISP, OpenCTI and other threat intelligence platforms)
+   -defang             defang hostnames and IP addresses (example[.]com) for reports and chats
    -o, -output string  file to write the results to (default stdout)
 
 CONFIGURATION:
@@ -205,6 +246,125 @@ hednsextractor -target 191.96.225.0/24 -vt -vt-score 2
 
 The score is the number of engines that flag the hostname as malicious or suspicious. Every hostname costs one request to the VirusTotal API, so narrow the list down with `-regex` or `-source` when your quota is small.
 
+## Templates
+
+A template says **what to look for**; the target says **where**. The same template runs against any network, the way a nuclei template runs against any host. With `-t`, only the hostnames a template flags are shown, each one tagged with the template and its severity.
+
+```bash
+# every bundled template
+hednsextractor -target 191.96.225.0/24 -t templates/
+
+# only the phishing ones, high severity, as JSON Lines
+hednsextractor -target 191.96.225.0/24 -t templates/ -tags phishing -severity high -json
+
+# check your templates before a run
+hednsextractor -t my-templates/ -validate
+```
+
+```
+191.96.225.144
+    projetox.xyz  [low:abused-tlds]
+
+191.96.225.253
+    fboliveira.shop  [low:abused-tlds]
+
+...
+
+== Summary
+  template matches:  low (28)
+  templates:         abused-tlds (28)
+```
+
+### Writing a template
+
+```yaml
+id: acme-lookalike              # unique, lowercase
+info:
+  name: Hostnames imitating Acme
+  author: you
+  severity: high                # info, low, medium, high or critical
+  description: Look-alikes of acme.com in hosting ranges
+  tags: phishing,brand
+
+source: a                       # optional: a, ptr or all (default)
+matchers-condition: or          # or (default): any matcher; and: all of them
+matchers:
+  - type: lookalike
+    brands: [acme]
+    distance: 1
+  - type: regex
+    name: acme-login            # shown in the matcher field of the output
+    regex: ['^(login|secure)[.-]acme']
+
+exclude:                        # the allowlist, checked before the matchers
+  apex: [acme.com, acme.com.br]
+```
+
+| Matcher | Matches when | Fields |
+|---|---|---|
+| `regex` | one of the expressions matches | `regex`, `part` |
+| `word` | one of the words is contained | `words`, `part` |
+| `tld` | the hostname is under one of the TLDs | `values` |
+| `lookalike` | a label contains the brand, or one of its words is within `distance` edits of it, after undoing look-alike characters (`0`→`o`, `rn`→`m`, punycode) | `brands`, `distance` (0 to 3, default 1) |
+| `ptr-mismatch` | the hostname resolves to an IP whose hand-written PTR belongs to another registrable domain | |
+| `density` | the IP hosts at least `min` hostnames | `min` |
+
+`part` picks what `regex` and `word` look at: `host` (default), `apex`, `ptr`, `tld` or `ip`. Any matcher takes `negative: true` to invert it. `exclude` accepts `apex`, `hosts` and `regex`.
+
+Auto-generated PTR names (`1-2-3-4.vpn.isp.net`) describe an address pool, not a host, so templates skip them unless `-all-ptr` is given.
+
+### Bundled templates
+
+The [templates](templates/) directory has 28 ready-made ones. Pick a group with `-t templates/<dir>` or with `-tags`.
+
+| Directory | What it flags | Tags |
+|---|---|---|
+| `phishing/` | brand look-alikes, sign-in wording, heavily abused TLDs, and both together | `phishing`, `brand`, `keywords`, `tld` |
+| `ai/` | LLM and inference servers, chat front ends and agent builders, notebooks and ML platforms, vector databases, look-alikes of AI products | `ai`, `llm`, `agents`, `mlops` |
+| `security/` | identity and SSO, VPN and remote access, security tooling, names used by attack frameworks and phishing kits | `security`, `identity`, `remote-access`, `offensive`, `c2` |
+| `dev/` | source code and CI/CD, non-production environments, APIs and their docs, trackers, wikis and chat | `dev`, `ci-cd`, `non-production`, `api` |
+| `infrastructure/` | mail, DNS, databases, storage and backup, network equipment, hypervisors and containers, monitoring, telephony, crowded IPs, foreign reverse names | `infrastructure`, `database`, `network`, `monitoring` |
+| `exposure/` | administration panels and remote access | `exposure`, `attack-surface` |
+
+Most of them also carry the `exposure` tag, so `-tags exposure` is a quick review of what an address space shows to the internet. To hunt for a brand, copy `templates/phishing/brand-lookalike.yaml` and put your own brands in it.
+
+These templates read names, nothing else: `jenkins.example.com` is flagged because of what it is called, not because a Jenkins was found there. Treat a match as a lead to verify.
+
+## Monitoring
+
+With `-state`, HEDnsExtractor remembers every hostname it saw on every IP address. The next run marks what was not there before, and `-new-only` shows nothing else:
+
+```bash
+# first run: creates the baseline (everything is new)
+hednsextractor -target 191.96.225.0/24 -state acme.state
+
+# later runs: only what appeared since, flagged by the phishing templates
+hednsextractor -target 191.96.225.0/24 -state acme.state -new-only -t templates/ -tags phishing -json
+```
+
+```json
+{"host":"login-acme.top","apex":"login-acme.top","source":"A","ip":"191.96.225.26","network":"191.96.225.0/24","template_id":"keyword-on-abused-tld","matcher":"auth-word,abused-tld","severity":"high","first_seen":"2026-12-05T03:32:17Z","new":true}
+```
+
+The state tracks everything the crawl saw, whatever the filters of the run, so changing a template or a regex does not turn old hostnames into new ones. Entries are only added, never removed. Use one state file per set of targets.
+
+Scheduled, with the new findings sent somewhere:
+
+```bash
+# crontab: every day at 07:00
+0 7 * * * hednsextractor -workflow acme.yaml -state acme.state -new-only -t templates/ -tags phishing -silent | notify -silent
+```
+
+### Exit status
+
+| Status | Meaning |
+|---|---|
+| `0` | the run completed |
+| `1` | invalid flags, templates or files |
+| `2` | at least one request to bgp.he.net failed: the results are incomplete |
+
+A script should not read an empty result with status `2` as "nothing new".
+
 ## Workflows
 
 A workflow is a YAML file with a list of targets and an optional regex, handy for recurring hunts:
@@ -224,26 +384,21 @@ regex: "^(login|secure|account)[.-]"
 hednsextractor -workflow workflow.yaml
 ```
 
-The `-regex` flag, when given, replaces the regex of the workflow.
+The `-regex` flag, when given, replaces the regex of the workflow. A workflow sets the targets and a template the detection, so they combine: `hednsextractor -workflow workflow.yaml -t templates/`.
 
-## Web interface and API
+## API
 
-The repository also ships a REST API and a web interface on top of it.
+The repository also ships a REST API.
 
 ```bash
-# web interface (starts the API as well), then open http://localhost:3000
-./run_webapp.sh    # Linux/macOS
-run_webapp.bat     # Windows
+./run_api.sh       # Linux/macOS
+run_api.bat        # Windows
 
 # or with Docker Compose
 docker compose up -d
-
-# API only
-./run_api.sh       # Linux/macOS
-run_api.bat        # Windows
 ```
 
-Both listen on `127.0.0.1` only. Before exposing them to a network, set `HEDNS_API_TOKEN` and keep in mind that the web interface itself has no login. See [API.md](API.md) and [WEBAPP.md](WEBAPP.md) for the details, and [examples/api_client.go](examples/api_client.go) for a client.
+It listens on `127.0.0.1:8080` only. Before exposing it to a network, set `HEDNS_API_TOKEN`. See [API.md](API.md) for the details and [examples/api_client.go](examples/api_client.go) for a client.
 
 ## License
 

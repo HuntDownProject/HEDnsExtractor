@@ -27,6 +27,19 @@ type Finding struct {
 	Network    string  `json:"network"`
 	GenericPTR bool    `json:"generic_ptr,omitempty"`
 	VtScore    *uint64 `json:"vt_score,omitempty"`
+
+	// set when the finding comes from a template (see ApplyTemplates)
+	TemplateID string `json:"template_id,omitempty"`
+	Matcher    string `json:"matcher,omitempty"`
+	Severity   string `json:"severity,omitempty"`
+
+	// set when a state file is in use (see State)
+	FirstSeen string `json:"first_seen,omitempty"`
+	New       bool   `json:"new,omitempty"`
+
+	// evidence: when the record was collected and where it can be checked
+	CollectedAt string `json:"collected_at,omitempty"`
+	SourceURL   string `json:"source_url,omitempty"`
 }
 
 // BuildFindings flattens the records into findings, keeping only the wanted
@@ -108,13 +121,13 @@ func RenderJSON(w io.Writer, findings []Finding) error {
 // RenderCSV writes the findings as CSV with a header line.
 func RenderCSV(w io.Writer, findings []Finding) error {
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"host", "apex", "source", "ip", "ptr", "network", "generic_ptr", "vt_score"})
+	_ = cw.Write([]string{"host", "apex", "source", "ip", "ptr", "network", "generic_ptr", "vt_score", "template_id", "matcher", "severity", "first_seen", "new", "collected_at", "source_url"})
 	for _, f := range findings {
 		score := ""
 		if f.VtScore != nil {
 			score = strconv.FormatUint(*f.VtScore, 10)
 		}
-		_ = cw.Write([]string{f.Host, f.Apex, f.Source, f.IP, f.PTR, f.Network, strconv.FormatBool(f.GenericPTR), score})
+		_ = cw.Write([]string{f.Host, f.Apex, f.Source, f.IP, f.PTR, f.Network, strconv.FormatBool(f.GenericPTR), score, f.TemplateID, f.Matcher, f.Severity, f.FirstSeen, strconv.FormatBool(f.New), f.CollectedAt, f.SourceURL})
 	}
 	cw.Flush()
 	return cw.Error()
@@ -149,6 +162,11 @@ func RenderReport(w io.Writer, findings []Finding, allPTR bool) {
 		}
 	}
 
+	for _, g := range byIP {
+		g.ptrs = mergeByHost(g.ptrs)
+		g.domains = mergeByHost(g.domains)
+	}
+
 	for _, network := range networks {
 		groups := byNetwork[network]
 		fmt.Fprintf(w, "\n== %s (%d IPs with DNS records)\n", network, len(groups))
@@ -160,9 +178,12 @@ func RenderReport(w io.Writer, findings []Finding, allPTR bool) {
 			interesting := len(g.domains) > 0
 			for _, p := range g.ptrs {
 				if p.GenericPTR {
-					ptrLabels = append(ptrLabels, p.Host+" (auto)")
+					ptrLabels = append(ptrLabels, p.Host+" (auto)"+labels(p))
 				} else {
-					ptrLabels = append(ptrLabels, p.Host)
+					ptrLabels = append(ptrLabels, p.Host+labels(p))
+					interesting = true
+				}
+				if p.TemplateID != "" {
 					interesting = true
 				}
 			}
@@ -191,7 +212,7 @@ func RenderReport(w io.Writer, findings []Finding, allPTR bool) {
 				return g.domains[i].Host < g.domains[j].Host
 			})
 			for _, d := range g.domains {
-				fmt.Fprintf(w, "    %s%s\n", d.Host, vtLabel(d))
+				fmt.Fprintf(w, "    %s%s%s\n", d.Host, vtLabel(d), labels(d))
 			}
 		}
 
@@ -201,6 +222,46 @@ func RenderReport(w io.Writer, findings []Finding, allPTR bool) {
 	}
 
 	RenderSummary(w, findings)
+}
+
+// templateLabel shows which template flagged a finding, and how seriously.
+func templateLabel(f Finding) string {
+	if f.TemplateID == "" {
+		return ""
+	}
+	// in the report the id already carries the severity (see mergeByHost)
+	return fmt.Sprintf("  [%s]", f.TemplateID)
+}
+
+// labels are the tags shown after a hostname in the report.
+func labels(f Finding) string {
+	label := templateLabel(f)
+	if f.New {
+		label += "  [new]"
+	}
+	return label
+}
+
+// mergeByHost folds the findings of one IP that share a hostname (one per
+// template that flagged it) into a single finding listing every template.
+func mergeByHost(findings []Finding) []Finding {
+	index := map[string]int{}
+	var merged []Finding
+	for _, f := range findings {
+		if f.TemplateID != "" {
+			f.TemplateID = f.Severity + ":" + f.TemplateID
+		}
+		i, ok := index[f.Host]
+		if !ok {
+			index[f.Host] = len(merged)
+			merged = append(merged, f)
+			continue
+		}
+		if f.TemplateID != "" {
+			merged[i].TemplateID += ", " + f.TemplateID
+		}
+	}
+	return merged
 }
 
 func vtLabel(f Finding) string {
@@ -222,15 +283,39 @@ func RenderSummary(w io.Writer, findings []Finding) {
 	tlds := map[string]int{}
 	perIP := map[string]int{}
 	ptrApex := map[string]int{}
+	seenPTR := map[string]bool{}
+	seenA := map[string]bool{}
+	templates := map[string]int{}
+	severities := map[string]int{}
+	newHosts := map[string]bool{}
+	tracked := false
 
 	for _, f := range findings {
 		ips[f.IP] = true
 		networks[f.Network] = true
 
+		if f.FirstSeen != "" {
+			tracked = true
+		}
+		if f.New && !f.GenericPTR {
+			newHosts[f.Host] = true
+		}
+		if f.TemplateID != "" {
+			templates[f.TemplateID]++
+			severities[f.Severity]++
+		}
+
+		// a finding flagged by several templates comes once per template
+		key := f.IP + "|" + f.Host
 		if f.Source == SourcePTR {
-			ptrApex[f.Apex]++
+			if !seenPTR[key] {
+				seenPTR[key] = true
+				ptrApex[f.Apex]++
+				if f.GenericPTR {
+					genericPTR++
+				}
+			}
 			if f.GenericPTR {
-				genericPTR++
 				continue
 			}
 			ptrHosts[f.Host] = true
@@ -239,7 +324,10 @@ func RenderSummary(w io.Writer, findings []Finding) {
 				tlds[TLD(f.Host)]++
 			}
 			aHosts[f.Host] = true
-			perIP[f.IP]++
+			if !seenA[key] {
+				seenA[key] = true
+				perIP[f.IP]++
+			}
 		}
 
 		if apexHosts[f.Apex] == nil {
@@ -265,6 +353,19 @@ func RenderSummary(w io.Writer, findings []Finding) {
 	fmt.Fprintf(w, "  networks: %d   IPs with DNS records: %d\n", len(networks), len(ips))
 	fmt.Fprintf(w, "  hostnames from A records: %d   from PTR: %d (+%d auto-generated PTRs)\n", len(aHosts), len(ptrHosts), genericPTR)
 	fmt.Fprintf(w, "  registrable domains: %d\n", len(apexHosts))
+	if tracked {
+		fmt.Fprintf(w, "  new hostnames:     %d\n", len(newHosts))
+	}
+	if len(templates) > 0 {
+		var bySeverity []string
+		for i := len(Severities) - 1; i >= 0; i-- {
+			if n := severities[Severities[i]]; n > 0 {
+				bySeverity = append(bySeverity, fmt.Sprintf("%s (%d)", Severities[i], n))
+			}
+		}
+		fmt.Fprintf(w, "  template matches:  %s\n", strings.Join(bySeverity, ", "))
+		fmt.Fprintf(w, "  templates:         %s\n", topLine(templates, 8))
+	}
 	if len(ptrApex) > 0 {
 		fmt.Fprintf(w, "  PTR owners:        %s\n", topLine(ptrApex, 5))
 	}

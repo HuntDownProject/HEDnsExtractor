@@ -1,0 +1,19 @@
+id: identity-and-access
+info:
+  name: Identity, directory and single sign-on
+  author: huntdownproject
+  severity: medium
+  description: >
+    Directory servers and identity providers. They hold the credentials of the
+    whole organization and are the first thing an intruder looks for.
+  tags: security,identity,exposure
+
+matchers:
+  - type: regex
+    name: directory
+    regex:
+      - '(^|\.)(ldap|ldaps|ad|dc|adfs|radius|freeipa|kerberos|kdc)[0-9]*\.'
+  - type: regex
+    name: sso
+    regex:
+      - '(^|\.)(sso|idp|iam|keycloak|okta|auth|oauth|login|cas|saml|authentik|vault|pki|ca)[0-9]*\.'

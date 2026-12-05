@@ -1,0 +1,14 @@
+id: dns-servers
+info:
+  name: Name servers
+  author: huntdownproject
+  severity: info
+  description: >
+    Authoritative and recursive DNS servers announced in the range.
+  tags: infrastructure,dns
+
+matchers:
+  - type: regex
+    name: name-server
+    regex:
+      - '(^|\.)(ns|dns|resolver|pdns|bind|unbound)([0-9]+|-[a-z0-9-]+)?\.'

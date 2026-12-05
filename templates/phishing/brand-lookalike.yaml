@@ -1,0 +1,22 @@
+id: brand-lookalike
+info:
+  name: Hostnames imitating a brand
+  author: huntdownproject
+  severity: high
+  description: >
+    Hostnames that contain the brand or are one typo away from it, with
+    look-alike characters (0 for o, rn for m, punycode) undone first.
+    Copy this file, replace the brands and list your own domains in exclude.
+  tags: phishing,brand
+
+source: a
+matchers:
+  - type: lookalike
+    name: lookalike
+    brands:
+      - examplebank
+    distance: 1
+
+exclude:
+  apex:
+    - examplebank.com

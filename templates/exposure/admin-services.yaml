@@ -1,0 +1,19 @@
+id: admin-services
+info:
+  name: Administration and remote access services
+  author: huntdownproject
+  severity: info
+  description: >
+    Hostnames named after services that should rarely face the internet.
+    Meant for reviewing your own address space.
+  tags: exposure,attack-surface
+
+matchers:
+  - type: regex
+    name: remote-access
+    regex:
+      - '^(vpn|rdp|remote|citrix|bastion|jump|ssh|vnc|anydesk)[0-9-]*\.'
+  - type: regex
+    name: admin-panel
+    regex:
+      - '^(admin|adm|painel|panel|cpanel|whm|plesk|phpmyadmin|pma|webmin|jenkins|gitlab|grafana|kibana|zabbix|nagios|portainer|rancher|proxmox|vcenter|idrac|ilo)[0-9-]*\.'

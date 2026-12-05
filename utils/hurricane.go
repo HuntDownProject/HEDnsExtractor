@@ -40,6 +40,10 @@ const MaxRecordsPerPage = 1000
 var (
 	reNetwork = regexp.MustCompile(`(?m)href="/net/([^"]+)"`)
 
+	// CrawlErrors counts the requests to bgp.he.net that failed in this run.
+	// When it is not zero the results are incomplete.
+	CrawlErrors int
+
 	httpClient   *retryablehttp.Client
 	clientOnce   sync.Once
 	requestMutex sync.Mutex
@@ -52,6 +56,7 @@ func (h *Hurricane) RunCrawler() error {
 		gologger.Verbose().Msgf("Identifying networks for domain: %s", domain)
 		if err := h.ExtractDomain(domain); err != nil {
 			gologger.Error().Msgf("Error processing domain %s: %s", domain, err)
+			CrawlErrors++
 			continue
 		}
 	}
@@ -61,6 +66,7 @@ func (h *Hurricane) RunCrawler() error {
 		gologger.Verbose().Msgf("Identifying networks for IP: %s", host)
 		if err := h.ExtractNetwork(host); err != nil {
 			gologger.Error().Msgf("Error processing IP %s: %s", host, err)
+			CrawlErrors++
 			continue
 		}
 	}
@@ -71,6 +77,7 @@ func (h *Hurricane) RunCrawler() error {
 			gologger.Verbose().Msgf("Identifying domains for network: %s", network)
 			if err := h.ExtractDomains(network); err != nil {
 				gologger.Error().Msgf("Error processing network %s: %s", network, err)
+				CrawlErrors++
 				continue
 			}
 		}
@@ -201,6 +208,7 @@ func (h *Hurricane) extractDomains(root, ipRange string, depth int) error {
 	for _, half := range halves {
 		if err := h.extractDomains(root, half, depth+1); err != nil {
 			gologger.Error().Msgf("Error processing network %s: %s", half, err)
+			CrawlErrors++
 		}
 	}
 	return nil
@@ -260,7 +268,15 @@ func (h *Hurricane) ParseHTML(body io.Reader, network string) (int, error) {
 func cellHosts(td *goquery.Selection) []string {
 	var hosts []string
 	add := func(s string) {
-		if host := NormalizeHost(s); host != "" && !Contains(hosts, host) {
+		if strings.TrimSpace(s) == "" {
+			return
+		}
+		host, ok := CleanHost(s)
+		if !ok {
+			gologger.Verbose().Msgf("ignoring malformed name: %s", strings.TrimSpace(s))
+			return
+		}
+		if !Contains(hosts, host) {
 			hosts = append(hosts, host)
 		}
 	}
