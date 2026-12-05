@@ -1,3 +1,10 @@
+## [1.1.1](https://github.com/HuntDownProject/HEDnsExtractor/compare/v1.1.0...v1.1.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update vulnerable dependencies ([60894bd](https://github.com/HuntDownProject/HEDnsExtractor/commit/60894bd4822e0a1620918536245e5234706bf30a))
+
 # [1.1.0](https://github.com/HuntDownProject/HEDnsExtractor/compare/v1.0.7...v1.1.0) (2026-12-05)
 
 

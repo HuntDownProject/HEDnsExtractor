@@ -14,7 +14,7 @@ var banner = `
 ╰╯╱╰┻━━━┻━━━┻╯╰┻━━┻━━━┻╯╰┻━┻╯╰╯╰┻━━┻━┻━━┻╯
 `
 
-var version = "v1.1.0"
+var version = "v1.1.1"
 
 func ShowBanner() {
 	gologger.Print().Msgf("%s\n", banner)
