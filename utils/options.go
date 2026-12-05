@@ -10,9 +10,18 @@ type options struct {
 	VtscoreValue string
 	VtApiKey     string
 	Target       string
+	ASN          string
 	Timeout      int
 	Domain       string
 	Config       string
+	Source       string
+	Regex        string
+	JSON         bool
+	CSV          bool
+	Output       string
+	AllPTR       bool
+	SplitDepth   int
+	Delay        int
 }
 
 var OptionCmd = &options{}
