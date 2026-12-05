@@ -1,0 +1,23 @@
+id: security-tooling
+info:
+  name: Security monitoring and scanning tools
+  author: huntdownproject
+  severity: low
+  description: >
+    Defensive tooling with a public name: SIEMs, scanners, sandboxes and threat
+    intelligence platforms.
+  tags: security,tooling,exposure
+
+matchers:
+  - type: regex
+    name: detection
+    regex:
+      - '(^|\.)(siem|soc|splunk|wazuh|ossec|qradar|sentinel|elk|suricata|snort|zeek|ids|ips|waf|edr|xdr|nac)[0-9]*\.'
+  - type: regex
+    name: scanning
+    regex:
+      - '(^|\.)(nessus|qualys|openvas|greenbone|nexpose|burp|acunetix|scanner|pentest)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: threat-intel
+    regex:
+      - '(^|\.)(misp|opencti|thehive|cortex|sandbox|cuckoo|honeypot|honey|cti|threatintel)([0-9]+|-[a-z0-9-]+)?\.'

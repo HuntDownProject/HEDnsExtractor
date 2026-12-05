@@ -3,9 +3,11 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"strconv"
+	"time"
 
 	"github.com/HuntDownProject/hednsextractor/utils"
 	"github.com/projectdiscovery/gologger"
@@ -21,6 +23,8 @@ func main() {
 
 	// Show Banner
 	utils.ShowBanner()
+
+	templates := loadTemplates()
 
 	// read the Workflow from yaml
 	var workflow utils.Workflow
@@ -70,53 +74,145 @@ func main() {
 
 	// results go to stdout (or -output), everything else to stderr
 	out := bufio.NewWriter(os.Stdout)
+	var file *os.File
 	if utils.OptionCmd.Output != "" {
-		file, err := os.Create(utils.OptionCmd.Output)
-		if err != nil {
+		var err error
+		if file, err = os.Create(utils.OptionCmd.Output); err != nil {
 			gologger.Fatal().Msgf("Could not create the output file: %s\n", err)
 		}
-		defer file.Close()
 		out = bufio.NewWriter(file)
 	}
-	defer out.Flush()
+	// finish closes the output and ends the run. A run in which requests to
+	// bgp.he.net failed exits with status 2: its results are incomplete, and
+	// a script must be able to tell that from "nothing found".
+	finish := func() {
+		_ = out.Flush()
+		if file != nil {
+			_ = file.Close()
+			gologger.Info().Msgf("Results written to %s", utils.OptionCmd.Output)
+		}
+		if utils.CrawlErrors > 0 {
+			gologger.Error().Msgf("%d request(s) to bgp.he.net failed: the results are incomplete", utils.CrawlErrors)
+			os.Exit(2)
+		}
+	}
 
 	if utils.OptionCmd.Onlynetworks {
 		for _, network := range utils.Networks {
 			fmt.Fprintln(out, network)
 		}
+		finish()
 		return
 	}
 
-	findings := utils.BuildFindings(utils.GetRecords(), utils.OptionCmd.Source, re)
+	now := time.Now()
+	records := utils.GetRecords()
+	findings := utils.BuildFindings(records, utils.OptionCmd.Source, re)
+	utils.AddEvidence(findings, now.UTC().Format(time.RFC3339))
+
+	// the state tracks everything the crawl saw, whatever the filters of
+	// this run, so that changing a filter does not make old names "new"
+	if utils.OptionCmd.State != "" {
+		state, err := utils.LoadState(utils.OptionCmd.State, now)
+		if err != nil {
+			gologger.Fatal().Msgf("Could not read the state file: %s\n", err)
+		}
+		state.Observe(records)
+		state.Annotate(findings)
+		if err := state.Save(); err != nil {
+			gologger.Fatal().Msgf("Could not write the state file: %s\n", err)
+		}
+		if state.Existed() {
+			gologger.Info().Msgf("Comparing with the state of %s", state.Previous())
+		} else {
+			gologger.Info().Msgf("State file created: this run is the baseline, everything in it is new")
+		}
+		if utils.OptionCmd.NewOnly {
+			findings = utils.OnlyNew(findings)
+		}
+	}
+
+	// templates first, so that only what they flag is looked up on Virustotal
+	if len(templates) > 0 {
+		findings = utils.ApplyTemplates(findings, templates, utils.OptionCmd.AllPTR)
+	}
 
 	if utils.OptionCmd.Vtscore {
 		gologger.Info().Msgf("Filtering with Virustotal with a mininum score %d", minScore)
 		findings = filterByVirustotal(findings, minScore)
 	}
 
+	// the report and the list work on the real names and are defanged as
+	// text; JSON and CSV get defanged values
+	var text io.Writer = out
+	data := findings
+	if utils.OptionCmd.Defang {
+		text = utils.DefangWriter{W: out}
+		data = utils.DefangFindings(findings)
+	}
+
+	var err error
+	machine := true
 	switch {
 	case utils.OptionCmd.JSON:
-		if err := utils.RenderJSON(out, findings); err != nil {
-			gologger.Fatal().Msgf("Could not write the results: %s\n", err)
-		}
+		err = utils.RenderJSON(out, data)
 	case utils.OptionCmd.CSV:
-		if err := utils.RenderCSV(out, findings); err != nil {
-			gologger.Fatal().Msgf("Could not write the results: %s\n", err)
-		}
+		err = utils.RenderCSV(out, data)
+	case utils.OptionCmd.ECS:
+		err = utils.RenderECS(out, findings)
+	case utils.OptionCmd.STIX:
+		err = utils.RenderSTIX(out, findings)
 	case utils.OptionCmd.Silent:
-		utils.RenderList(out, findings, utils.OptionCmd.AllPTR)
+		machine = false
+		utils.RenderList(text, findings, utils.OptionCmd.AllPTR)
 	default:
-		utils.RenderReport(out, findings, utils.OptionCmd.AllPTR)
+		machine = false
+		utils.RenderReport(text, findings, utils.OptionCmd.AllPTR)
+	}
+	if err != nil {
+		gologger.Fatal().Msgf("Could not write the results: %s\n", err)
 	}
 
 	// machine formats still get the overview, on stderr
-	if (utils.OptionCmd.JSON || utils.OptionCmd.CSV) && !utils.OptionCmd.Silent {
+	if machine && !utils.OptionCmd.Silent {
 		utils.RenderSummary(os.Stderr, findings)
 	}
 
-	if utils.OptionCmd.Output != "" {
-		gologger.Info().Msgf("Results written to %s", utils.OptionCmd.Output)
+	finish()
+}
+
+// loadTemplates reads the templates given with -t, narrowed down by -tags and
+// -severity. With -validate it reports on every file and exits.
+func loadTemplates() []*utils.Template {
+	if len(utils.OptionCmd.Templates) == 0 {
+		return nil
 	}
+
+	templates, errs := utils.LoadTemplates(utils.OptionCmd.Templates)
+	for _, err := range errs {
+		gologger.Error().Msgf("Invalid template: %s", err)
+	}
+
+	if utils.OptionCmd.Validate {
+		for _, t := range templates {
+			fmt.Printf("ok  %-28s %-8s %s\n", t.ID, t.Info.Severity, t.Path)
+		}
+		if len(errs) > 0 {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+
+	if len(errs) > 0 {
+		gologger.Fatal().Msgf("%d invalid template(s), fix them or check with -validate", len(errs))
+	}
+
+	templates = utils.SelectTemplates(templates, utils.OptionCmd.Tags, utils.OptionCmd.Severity)
+	if len(templates) == 0 {
+		gologger.Fatal().Msg("No template left to run: check -t, -tags and -severity")
+	}
+	gologger.Info().Msgf("Templates loaded: %d", len(templates))
+	return templates
 }
 
 // filterByVirustotal scores every hostname once and drops the ones below the

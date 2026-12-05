@@ -4,7 +4,6 @@
 *.exe
 /hednsextractor
 /hednsextractor-api
-/hednsextractor-webapp
 
 # local run state
 resume.cfg

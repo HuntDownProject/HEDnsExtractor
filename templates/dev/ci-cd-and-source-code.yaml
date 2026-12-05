@@ -1,0 +1,23 @@
+id: ci-cd-and-source-code
+info:
+  name: Source code and build pipelines
+  author: huntdownproject
+  severity: medium
+  description: >
+    Repositories, CI servers and artifact stores. They hold source code and the
+    secrets used to deploy it.
+  tags: dev,ci-cd,exposure
+
+matchers:
+  - type: regex
+    name: source-code
+    regex:
+      - '(^|\.)(git|gitlab|gitea|gogs|bitbucket|svn|gerrit|repo|code|scm)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: pipeline
+    regex:
+      - '(^|\.)(jenkins|ci|cd|build|drone|argo|argocd|teamcity|bamboo|runner|tekton|spinnaker|concourse|buildkite)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: artifacts
+    regex:
+      - '(^|\.)(nexus|artifactory|registry|harbor|sonar|sonarqube|npm|pypi|maven|packages)([0-9]+|-[a-z0-9-]+)?\.'

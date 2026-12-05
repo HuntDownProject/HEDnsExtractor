@@ -1,0 +1,19 @@
+id: ai-model-serving
+info:
+  name: LLM and model inference endpoints
+  author: huntdownproject
+  severity: low
+  description: >
+    Servers that run models. Many answer without authentication by default, so
+    anyone who finds the name can spend the GPU.
+  tags: ai,llm,exposure
+
+matchers:
+  - type: regex
+    name: llm-runtime
+    regex:
+      - '(^|\.)(ollama|vllm|tgi|llamacpp|llama|localai|lmstudio|litellm|openrouter|triton|torchserve|bentoml|kserve|seldon|inference|llm|gpt|gpu)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: generic-ai
+    regex:
+      - '(^|\.)(ai|ia|ml|genai|aiml|copilot|assistant|chatbot|bot)[0-9]*\.'

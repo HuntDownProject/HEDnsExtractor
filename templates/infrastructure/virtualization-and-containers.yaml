@@ -1,0 +1,18 @@
+id: virtualization-and-containers
+info:
+  name: Hypervisors and container platforms
+  author: huntdownproject
+  severity: low
+  description: >
+    Management planes of hypervisors, Kubernetes and container hosts.
+  tags: infrastructure,virtualization,kubernetes,exposure
+
+matchers:
+  - type: regex
+    name: hypervisor
+    regex:
+      - '(^|\.)(esxi|vcenter|vsphere|proxmox|pve|hyperv|xen|xcp|kvm|ovirt|openstack|horizon)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: containers
+    regex:
+      - '(^|\.)(k8s|kube|kubernetes|rancher|openshift|okd|docker|swarm|portainer|nomad|consul|traefik|istio)([0-9]+|-[a-z0-9-]+)?\.'

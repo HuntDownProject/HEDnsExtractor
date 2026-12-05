@@ -1,0 +1,40 @@
+id: ai-brand-lookalike
+info:
+  name: Hostnames imitating AI products
+  author: huntdownproject
+  severity: medium
+  description: >
+    Look-alikes of popular AI products, used for fake login pages, fake
+    desktop apps and paid "premium access" scams. Names that are also common
+    words (claude, gemini, copilot) only match when the hostname contains
+    them together with a sign-in or download word.
+  tags: ai,phishing,brand
+
+source: a
+matchers:
+  - type: lookalike
+    name: distinctive-brand
+    brands: [chatgpt, openai, anthropic, deepseek, midjourney, perplexity, huggingface]
+    distance: 1
+  - type: regex
+    name: common-word-brand
+    regex:
+      - '(claude|gemini|copilot|grok|sora|llama|mistral).*(login|signin|account|premium|free|download|app|desktop|install|apk|crack|pro|plus|unlimited)'
+      - '(login|signin|account|premium|free|download|install|apk|crack|unlimited).*(claude|gemini|copilot|grok|sora|mistral)'
+
+exclude:
+  apex:
+    - openai.com
+    - chatgpt.com
+    - anthropic.com
+    - claude.ai
+    - claude.com
+    - deepseek.com
+    - midjourney.com
+    - perplexity.ai
+    - huggingface.co
+    - google.com
+    - microsoft.com
+    - github.com
+    - x.ai
+    - mistral.ai

@@ -1,0 +1,22 @@
+id: storage-and-backup
+info:
+  name: File storage and backup hosts
+  author: huntdownproject
+  severity: low
+  description: >
+    File servers, object storage and backup systems: where the data is.
+  tags: infrastructure,storage,exposure
+
+matchers:
+  - type: regex
+    name: file-transfer
+    regex:
+      - '(^|\.)(ftp|sftp|files|file|share|nfs|smb|nas|storage|cloud|nextcloud|owncloud)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: object-storage
+    regex:
+      - '(^|\.)(s3|minio|ceph|swift|bucket)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: backup
+    regex:
+      - '(^|\.)(backup|backups|bkp|bacula|veeam|restore|archive)([0-9]+|-[a-z0-9-]+)?\.'

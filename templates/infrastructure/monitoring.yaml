@@ -1,0 +1,15 @@
+id: monitoring
+info:
+  name: Monitoring and observability
+  author: huntdownproject
+  severity: low
+  description: >
+    Dashboards and collectors. They often expose the inventory of everything
+    else on the network.
+  tags: infrastructure,monitoring,exposure
+
+matchers:
+  - type: regex
+    name: dashboards
+    regex:
+      - '(^|\.)(grafana|kibana|zabbix|nagios|icinga|cacti|librenms|netdata|prometheus|alertmanager|uptime|status|monitor|monitoring|observium|prtg|graylog|loki|jaeger)([0-9]+|-[a-z0-9-]+)?\.'

@@ -1,0 +1,18 @@
+id: apis-and-docs
+info:
+  name: APIs and their documentation
+  author: huntdownproject
+  severity: info
+  description: >
+    API endpoints, gateways and interactive documentation.
+  tags: dev,api
+
+matchers:
+  - type: regex
+    name: api
+    regex:
+      - '(^|\.)(api|apis|rest|graphql|grpc|ws|websocket|gateway|apigw|kong|apisix|tyk|backend|bff|webhook|webhooks)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: docs
+    regex:
+      - '(^|\.)(swagger|openapi|apidocs|redoc|docs|developer|developers|postman)([0-9]+|-[a-z0-9-]+)?\.'

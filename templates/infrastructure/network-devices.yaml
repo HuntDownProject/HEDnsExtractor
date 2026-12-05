@@ -1,0 +1,21 @@
+id: network-devices
+info:
+  name: Routers, firewalls and other network equipment
+  author: huntdownproject
+  severity: info
+  description: >
+    Reverse names of network equipment. They draw the topology of a provider:
+    borders, cores, gateways and access concentrators.
+  tags: infrastructure,network
+
+source: ptr
+
+matchers:
+  - type: regex
+    name: routing
+    regex:
+      - '(^|\.)(router|rtr|border|core|edge|gw|gateway|bgp|pe|ce|bras|bng|olt|switch|sw)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: firewall
+    regex:
+      - '(^|\.)(fw|firewall|pfsense|opnsense|fortigate|forti|mikrotik|paloalto|asa|checkpoint|sophos)([0-9]+|-[a-z0-9-]+)?\.'

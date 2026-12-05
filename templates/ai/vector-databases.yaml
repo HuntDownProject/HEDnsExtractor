@@ -1,0 +1,15 @@
+id: ai-vector-databases
+info:
+  name: Vector databases
+  author: huntdownproject
+  severity: low
+  description: >
+    Vector stores behind retrieval systems. The embeddings can be turned back
+    into much of the text they were made from.
+  tags: ai,database,exposure
+
+matchers:
+  - type: regex
+    name: vector-db
+    regex:
+      - '(^|\.)(qdrant|milvus|weaviate|chroma|chromadb|pinecone|pgvector|vespa|lancedb|vector|vectordb|embeddings)([0-9]+|-[a-z0-9-]+)?\.'

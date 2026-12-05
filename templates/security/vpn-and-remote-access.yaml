@@ -1,0 +1,18 @@
+id: vpn-and-remote-access
+info:
+  name: VPN concentrators and remote access
+  author: huntdownproject
+  severity: low
+  description: >
+    Entry points for remote workers. They are patched late and attacked early.
+  tags: security,remote-access,exposure
+
+matchers:
+  - type: regex
+    name: vpn
+    regex:
+      - '(^|\.)(vpn|sslvpn|openvpn|wireguard|wg|ipsec|anyconnect|globalprotect|pulse|fortivpn|ztna)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: remote-desktop
+    regex:
+      - '(^|\.)(rdp|rds|rdweb|remote|citrix|horizon|vdi|guacamole|bastion|jump|jumpbox|ssh|vnc|anydesk|teamviewer)([0-9]+|-[a-z0-9-]+)?\.'

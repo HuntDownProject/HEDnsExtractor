@@ -1,0 +1,23 @@
+id: offensive-infrastructure
+info:
+  name: Names used by attack frameworks and phishing kits
+  author: huntdownproject
+  severity: medium
+  description: >
+    Hostnames named after command-and-control frameworks, phishing toolkits and
+    their roles. Red teams use them too: a match is a lead, not a verdict.
+  tags: security,offensive,c2,phishing
+
+matchers:
+  - type: regex
+    name: c2-framework
+    regex:
+      - '(^|\.)(c2|cobalt|cobaltstrike|sliver|mythic|havoc|covenant|empire|metasploit|msf|brute|bruteratel|teamserver)[0-9]*\.'
+  - type: regex
+    name: phishing-kit
+    regex:
+      - '(^|\.)(gophish|evilginx|modlishka|muraena|phish|phishing|king-phisher)([0-9]+|-[a-z0-9-]+)?\.'
+  - type: regex
+    name: attack-role
+    regex:
+      - '(^|\.)(payload|payloads|stager|beacon|redirector|redir|exfil|dropper|loader|panel|gate|bot|botnet)[0-9]*\.'
