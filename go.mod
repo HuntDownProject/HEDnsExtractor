@@ -5,11 +5,13 @@ go 1.24.0
 require (
 	github.com/PuerkitoBio/goquery v1.9.2
 	github.com/corpix/uarand v0.2.0
+	github.com/gorilla/mux v1.8.1
 	github.com/projectdiscovery/goflags v0.1.50
 	github.com/projectdiscovery/gologger v1.1.12
 	github.com/projectdiscovery/retryablehttp-go v1.0.58
 	github.com/projectdiscovery/utils v0.0.92
 	github.com/tidwall/gjson v1.17.1
+	golang.org/x/net v0.47.0
 	gopkg.in/yaml.v2 v2.4.0
 )
 
@@ -67,7 +69,6 @@ require (
 	golang.org/x/crypto v0.45.0 // indirect
 	golang.org/x/exp v0.0.0-20240416160154-fe59bbe5cc7f // indirect
 	golang.org/x/mod v0.29.0 // indirect
-	golang.org/x/net v0.47.0 // indirect
 	golang.org/x/sync v0.18.0 // indirect
 	golang.org/x/sys v0.38.0 // indirect
 	golang.org/x/text v0.31.0 // indirect
