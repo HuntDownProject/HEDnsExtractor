@@ -398,7 +398,7 @@ run_api.bat        # Windows
 docker compose up -d
 ```
 
-It listens on `127.0.0.1:8080` only. Before exposing it to a network, set `HEDNS_API_TOKEN`. See [API.md](API.md) for the details and [examples/api_client.go](examples/api_client.go) for a client.
+It listens on `127.0.0.1:8080` only. Before exposing it to a network, set `HEDNS_API_TOKEN`. See [API.md](API.md) for the details, [examples/HEDnsExtractor.postman_collection.json](examples/HEDnsExtractor.postman_collection.json) for a Postman collection with every endpoint, and [examples/api_client.go](examples/api_client.go) for a client.
 
 ## License
 
