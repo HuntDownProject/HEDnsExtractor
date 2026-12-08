@@ -137,6 +137,16 @@ Common error codes:
 - 401 Unauthorized: Missing or invalid API token
 - 500 Internal Server Error: Server-side error
 
+## Postman collection
+
+[examples/HEDnsExtractor.postman_collection.json](examples/HEDnsExtractor.postman_collection.json) has a request for every endpoint, with a description, a saved example response and tests. Import it in Postman (**Import** → pick the file), Insomnia or Bruno, or run it from the command line:
+
+```bash
+newman run examples/HEDnsExtractor.postman_collection.json --env-var apiToken=$HEDNS_API_TOKEN
+```
+
+The collection variables set the server (`baseUrl`), the token (`apiToken`) and the targets (`targetNetwork`, `targetDomain`, `targetIp`).
+
 ## Examples
 
 ### Extract DNS information for a domain

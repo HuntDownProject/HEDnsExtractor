@@ -1,0 +1,1461 @@
+{
+  "info": {
+    "name": "HEDnsExtractor API",
+    "description": "Examples for the REST API of [HEDnsExtractor](https://github.com/HuntDownProject/HEDnsExtractor).\n\n**Setup**\n\n1. Start the API: `./run_api.sh` (or `run_api.bat`, or `docker compose up -d`). It listens on `127.0.0.1:8080`.\n2. If the server was started with `HEDNS_API_TOKEN`, put the same value in the `apiToken` collection variable. Every request sends it as `Authorization: Bearer <token>`.\n3. Change `targetNetwork`, `targetDomain` and `targetIp` to what you want to look at.\n\nEvery answer has the same envelope: `status` (`success` or `error`), an optional `message`, `data`, and `domain_count`, the size of the domain history of the server.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{apiToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "apiToken",
+      "value": ""
+    },
+    {
+      "key": "targetNetwork",
+      "value": "191.96.225.0/24"
+    },
+    {
+      "key": "targetDomain",
+      "value": "example.com"
+    },
+    {
+      "key": "targetIp",
+      "value": "1.1.1.1"
+    },
+    {
+      "key": "vtApiKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "description": "Check that the server is up. This is the only endpoint that never asks for the token.",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Returns `success` when the API is running. No token needed.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "description": "Returns `success` when the API is running. No token needed.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"HEDnsExtractor API is running\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Extraction",
+      "description": "Give targets, get the hostnames found on their networks. A target is a domain, an IP address or a network in CIDR notation; domains and IP addresses are first mapped to the networks that announce them. Up to 50 targets per request. Every result is also added to the domain history.",
+      "item": [
+        {
+          "name": "Extract from a network",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('data is an object', () => pm.expect(pm.response.json().data).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Every hostname bgp.he.net knows in the network, from A and PTR records.\n\n`data` is an object keyed by hostname; each value has `IPAddr`, `PTR`, `Domain` and `VtScore`. `domain_count` is the size of the domain history of the server after this request.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"{{targetNetwork}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "Every hostname bgp.he.net knows in the network, from A and PTR records.\n\n`data` is an object keyed by hostname; each value has `IPAddr`, `PTR`, `Domain` and `VtScore`. `domain_count` is the size of the domain history of the server after this request.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/extract",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "extract"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"targets\": [\n    \"{{targetNetwork}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"success\",\n  \"data\": {\n    \"191-96-225.as270353.com.br\": {\n      \"IPAddr\": \"191.96.225.138\",\n      \"PTR\": \"191-96-225.as270353.com.br\",\n      \"Domain\": \"191-96-225.as270353.com.br\",\n      \"VtScore\": 0\n    },\n    \"296cct-mtoide.andreneves.me\": {\n      \"IPAddr\": \"191.96.225.116\",\n      \"PTR\": \"296cct-mtoide.andreneves.me\",\n      \"Domain\": \"296cct-mtoide.andreneves.me\",\n      \"VtScore\": 0\n    },\n    \"490-head.limelightswipe.com\": {\n      \"IPAddr\": \"191.96.225.226\",\n      \"PTR\": \"490-head.limelightswipe.com\",\n      \"Domain\": \"490-head.limelightswipe.com\",\n      \"VtScore\": 0\n    }\n  },\n  \"domain_count\": 172\n}"
+            }
+          ]
+        },
+        {
+          "name": "Extract from a domain",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('data is an object', () => pm.expect(pm.response.json().data).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Finds the networks that host the domain, then lists everything on them. Large shared networks can take a while.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"{{targetDomain}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Extract from an IP address",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('data is an object', () => pm.expect(pm.response.json().data).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Finds the networks that contain the address, then lists everything on them.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"{{targetIp}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Extract with a regex filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('data is an object', () => pm.expect(pm.response.json().data).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Keeps only the results whose hostname or PTR matches the regex (Go syntax, up to 500 characters). Here: sign-in wording.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"{{targetNetwork}}\"\n  ],\n  \"regex\": \"(login|secure|account|verify)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "Keeps only the results whose hostname or PTR matches the regex (Go syntax, up to 500 characters). Here: sign-in wording.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/extract",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "extract"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"targets\": [\n    \"{{targetNetwork}}\"\n  ],\n  \"regex\": \"(login|secure|account|verify)\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"success\",\n  \"data\": {\n    \"ns1.ashleymedway.com\": {\n      \"IPAddr\": \"191.96.225.202\",\n      \"PTR\": \"securetp.info\",\n      \"Domain\": \"ns1.ashleymedway.com\",\n      \"VtScore\": 0\n    },\n    \"ns1.cleoberryent.com\": {\n      \"IPAddr\": \"191.96.225.202\",\n      \"PTR\": \"securetp.info\",\n      \"Domain\": \"ns1.cleoberryent.com\",\n      \"VtScore\": 0\n    },\n    \"ns1.disbrowphotography.com\": {\n      \"IPAddr\": \"191.96.225.202\",\n      \"PTR\": \"securetp.info\",\n      \"Domain\": \"ns1.disbrowphotography.com\",\n      \"VtScore\": 0\n    }\n  },\n  \"domain_count\": 172\n}"
+            }
+          ]
+        },
+        {
+          "name": "Extract from several targets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('data is an object', () => pm.expect(pm.response.json().data).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Domains, IP addresses and networks can be mixed in one request.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"{{targetNetwork}}\",\n    \"{{targetIp}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Extract with VirusTotal scores",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('data is an object', () => pm.expect(pm.response.json().data).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Looks every hostname up on VirusTotal and keeps the ones with at least `vt_score` engines flagging them. Costs one VirusTotal request per hostname, so combine it with `regex`. Set the `vtApiKey` collection variable first.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"{{targetNetwork}}\"\n  ],\n  \"regex\": \"(login|secure|account|verify)\",\n  \"vt_api_key\": \"{{vtApiKey}}\",\n  \"vt_score\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Domain history",
+      "description": "Everything the extractions of this server found since it started. The history lives in memory and is shared by all clients.",
+      "item": [
+        {
+          "name": "List the history",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "All hostnames seen so far, with IP address, PTR and when they were recorded.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/domains/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "domains",
+                "history"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "description": "All hostnames seen so far, with IP address, PTR and when they were recorded.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/domains/history",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "domains",
+                    "history"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"success\",\n  \"data\": [\n    {\n      \"domain\": \"emshiznavai.abbsupply.com\",\n      \"ip_addr\": \"191.96.225.227\",\n      \"ptr\": \"emshiznavai.abbsupply.com\",\n      \"timestamp\": \"2026-12-08T10:35:53.5970728-03:00\"\n    },\n    {\n      \"domain\": \"exigency-4247.dohlaladesign.com\",\n      \"ip_addr\": \"191.96.225.78\",\n      \"ptr\": \"exigency-4247.dohlaladesign.com\",\n      \"timestamp\": \"2026-12-08T10:35:53.5970728-03:00\"\n    },\n    {\n      \"domain\": \"andreneves.me\",\n      \"ip_addr\": \"191.96.225.115\",\n      \"ptr\": \"andreneves.me\",\n      \"timestamp\": \"2026-12-08T10:35:53.5970728-03:00\"\n    }\n  ],\n  \"domain_count\": 172\n}"
+            }
+          ]
+        },
+        {
+          "name": "Search the history",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Hostnames in the history that match the regex.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/domains/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "domains",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"regex\": \"\\\\.(sbs|top|fun)$\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "Hostnames in the history that match the regex.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/domains/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "domains",
+                    "search"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"regex\": \"\\\\.(sbs|top|fun)$\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"success\",\n  \"data\": [\n    {\n      \"domain\": \"jundplay.sbs\",\n      \"ip_addr\": \"191.96.225.7\",\n      \"ptr\": \"191-96-225-7.as270353.com.br\",\n      \"timestamp\": \"2026-12-08T10:35:53.5970728-03:00\"\n    },\n    {\n      \"domain\": \"looopcine.fun\",\n      \"ip_addr\": \"191.96.225.7\",\n      \"ptr\": \"191-96-225-7.as270353.com.br\",\n      \"timestamp\": \"2026-12-08T10:35:53.5970728-03:00\"\n    },\n    {\n      \"domain\": \"kbconection.fun\",\n      \"ip_addr\": \"191.96.225.7\",\n      \"ptr\": \"191-96-225-7.as270353.com.br\",\n      \"timestamp\": \"2026-12-08T10:35:53.5970728-03:00\"\n    }\n  ],\n  \"domain_count\": 172\n}"
+            }
+          ]
+        },
+        {
+          "name": "Clear the history",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Empties the history for every client of this server.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/domains/clear",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "domains",
+                "clear"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "description": "Empties the history for every client of this server.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/domains/clear",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "domains",
+                    "clear"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Domain history cleared\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Resolved domains (httpx)",
+      "description": "Probes hostnames with [httpx](https://github.com/projectdiscovery/httpx), which must be installed on the server. This is active scanning: the server connects to every hostname. Only use it on targets you are allowed to probe.",
+      "item": [
+        {
+          "name": "Resolve hostnames",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Probes up to 500 hostnames and returns status code, title and technologies for the ones that answer.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolved/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolved",
+                "resolve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"example.com\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List resolved domains",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Everything probed so far.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolved/domains",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolved",
+                "domains"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "description": "Everything probed so far.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resolved/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "resolved",
+                    "domains"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"success\",\n  \"data\": [],\n  \"domain_count\": 172\n}"
+            }
+          ]
+        },
+        {
+          "name": "Search resolved domains",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Resolved hostnames that match the regex.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolved/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolved",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"regex\": \"example\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "Resolved hostnames that match the regex.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resolved/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "resolved",
+                    "search"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"regex\": \"example\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"success\",\n  \"data\": null,\n  \"domain_count\": 172\n}"
+            }
+          ]
+        },
+        {
+          "name": "Clear resolved domains",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Empties the list of resolved hostnames.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolved/clear",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolved",
+                "clear"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "description": "Empties the list of resolved hostnames.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/resolved/clear",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "resolved",
+                    "clear"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Resolved domains history cleared\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Errors",
+      "description": "What the API answers when a request is wrong. Every error has `status: error` and a `message`.",
+      "item": [
+        {
+          "name": "401 - missing token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('status is error', () => pm.expect(pm.response.json().status).to.eql('error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Sent without the Authorization header. Answers 401 when the server was started with `HEDNS_API_TOKEN`; a server without a token accepts it.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"{{targetNetwork}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "401 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "Sent without the Authorization header. Answers 401 when the server was started with `HEDNS_API_TOKEN`; a server without a token accepts it.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/extract",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "extract"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"targets\": [\n    \"{{targetNetwork}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Missing or invalid API token\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "400 - invalid target",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('status is error', () => pm.expect(pm.response.json().status).to.eql('error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "A target that is not a hostname, an IP address or a network.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"not a target!\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "A target that is not a hostname, an IP address or a network.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/extract",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "extract"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"targets\": [\n    \"not a target!\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Invalid target: \\\"not a target!\\\"\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "400 - ASN target",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('status is error', () => pm.expect(pm.response.json().status).to.eql('error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "ASN targets are not supported; give the networks of the ASN instead.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"AS15169\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "ASN targets are not supported; give the networks of the ASN instead.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/extract",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "extract"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"targets\": [\n    \"AS15169\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Invalid target: \\\"as15169\\\"\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "400 - invalid regex",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('status is error', () => pm.expect(pm.response.json().status).to.eql('error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "The regex does not compile.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"{{targetNetwork}}\"\n  ],\n  \"regex\": \"(\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "The regex does not compile.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/extract",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "extract"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"targets\": [\n    \"{{targetNetwork}}\"\n  ],\n  \"regex\": \"(\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Invalid regex: error parsing regexp: missing closing ): `(`\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "400 - no targets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('body is JSON with a status field', () => pm.expect(pm.response.json()).to.have.property('status'));",
+                  "pm.test('status is error', () => pm.expect(pm.response.json().status).to.eql('error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "An empty list of targets.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "extract"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "An empty list of targets.",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/extract",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "extract"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"targets\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"No targets provided\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
